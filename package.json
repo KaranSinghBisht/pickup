@@ -1,0 +1,23 @@
+{
+  "name": "pickup",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @pickup/voice --filter @pickup/web dev",
+    "test": "vitest run",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "build": "pnpm --filter @pickup/web build",
+    "eval": "pnpm --filter @pickup/voice eval"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
