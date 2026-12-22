@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountsIn, detectEmergency, isAbusive, priceProblem, promiseProblem, ReplyGate } from "../src/index.ts";
+import { amountsIn, detectEmergency, isAbusive, priceProblem, promiseProblem, ReplyGate, type LanguageCode } from "../src/index.ts";
 import { carpenter } from "./fixtures.ts";
 
 describe("prices", () => {
@@ -77,19 +77,50 @@ describe("callers", () => {
 
 describe("ReplyGate", () => {
   it("replaces a made-up price once per reply and records why", () => {
-    const gate = new ReplyGate({ profile: carpenter, lang: "en", ownerHasDecided: false });
+    const gate = new ReplyGate({ profile: carpenter, lang: "en", plannedVisit: null });
     const first = gate.check("That's ₹5,000.");
     expect(first.spoken).toBe("Ramesh will confirm the price with you directly.");
     expect(first.firing).toMatchObject({ rule: "price", original: "That's ₹5,000." });
     expect(gate.check("Or maybe ₹6,000.").spoken).toBe("");
   });
 
-  it("lets the agent confirm only after the owner decided", () => {
-    const sentence = "Your visit is confirmed.";
-    const before = new ReplyGate({ profile: carpenter, lang: "en", ownerHasDecided: false });
-    const after = new ReplyGate({ profile: carpenter, lang: "en", ownerHasDecided: true });
-    expect(before.check(sentence).firing?.rule).toBe("promise");
-    expect(after.check(sentence)).toEqual({ spoken: sentence, firing: null });
+  const asha = { ...carpenter, ownerName: "Asha" };
+  const check = (lang: LanguageCode, plannedVisit: string | null, sentence: string) =>
+    new ReplyGate({ profile: asha, lang, plannedVisit }).check(sentence);
+
+  it.each([
+    ["en", "Thursday at 4:00 PM", "Yes, Asha will be there on Thursday at 4:00 PM."],
+    ["en", "Thursday at 4:00 PM", "She'll come on Thursday at 4 p.m."],
+    ["en", "Thursday, January 14 at 10:30 AM", "Asha is coming on January 14 at 10:30."],
+    ["hi", "गुरुवार शाम 4 बजे", "जी हाँ, Asha गुरुवार शाम ४ बजे आएंगे।"],
+    ["es", "jueves a las 4:00 p.m.", "Sí, Asha irá el jueves a las 4 p. m."],
+  ] as const)("lets the agent repeat the owner's plan (%s, %s: %s)", (lang, plannedVisit, sentence) => {
+    expect(check(lang, plannedVisit, sentence)).toEqual({ spoken: sentence, firing: null });
+  });
+
+  it.each([
+    ["en", "Asha will definitely be there at 7 tomorrow, that's guaranteed."],
+    ["en", "Asha will definitely be there on Thursday at 4:00 PM."],
+    ["en", "Asha will be there on Friday at 4:00 PM."],
+    ["en", "Asha will be there on Thursday at 4:30 PM."],
+    ["en", "Asha will be there on Thursday at 4 AM."],
+    ["en", "Asha will be there on Thursday at seven."],
+    ["en", "Asha will come on Thursday at 4:00 PM and will fix it for you."],
+    ["en", "Your visit is confirmed."],
+    ["en", "I guarantee it."],
+    ["hi", "Asha कल शाम 4 बजे आएंगे।"],
+    ["hi", "Asha गुरुवार शाम 4 बजे पक्का आएंगे।"],
+    ["es", "Asha llegará mañana a las 4 p.m."],
+    ["es", "Le garantizo que Asha irá el jueves."],
+  ] as const)("adds nothing to the owner's plan (%s: %s)", (lang, sentence) => {
+    const plans = { en: "Thursday at 4:00 PM", hi: "गुरुवार शाम 4 बजे", es: "jueves a las 4:00 p.m." };
+    expect(check(lang, plans[lang], sentence).firing?.rule).toBe("promise");
+  });
+
+  it("lets nobody promise a visit when the owner gave no time", () => {
+    for (const sentence of ["Asha will come.", "Asha will be there on Thursday at 4:00 PM."]) {
+      expect(check("en", null, sentence).firing?.rule, sentence).toBe("promise");
+    }
   });
 });
 
@@ -99,7 +130,7 @@ describe("examples shown on the landing page", () => {
     ["That'll be around $400.", "Dana will confirm the price with you directly."],
     ["You're booked for Tuesday at 10.", "I'll pass that on as a request, and Dana will confirm it with you."],
   ])("%s", (wrote, heard) => {
-    const gate = new ReplyGate({ profile: dana, lang: "en", ownerHasDecided: false });
+    const gate = new ReplyGate({ profile: dana, lang: "en", plannedVisit: null });
     expect(gate.check(wrote).spoken).toBe(heard);
   });
 });

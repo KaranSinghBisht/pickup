@@ -16,7 +16,7 @@ import {
 import type { Brain, ReplyRequest } from "../brain/brain.js";
 import { describeError } from "../errors.js";
 import type { CallbackFlow } from "./callback-flow.js";
-import type { CallbackOpening } from "./callback-lines.js";
+import { spokenTime, type CallbackOpening } from "./callback-lines.js";
 import { chooseLanguage } from "./language.js";
 import type { InboundMessage, Wire } from "./messages.js";
 import { isParting } from "./parting.js";
@@ -228,10 +228,16 @@ export class CallSession {
     return { profile, history: [...this.transcript.turns], lang: this.lang, channel: call.channel, callback: callback?.flow.plan ?? null, signal };
   }
 
+  /** When the owner said they'd come, in the language being spoken now. */
+  private plannedVisit(): string | null {
+    const plan = this.options.callback?.flow.plan;
+    if (plan?.decision !== "accept" || !plan.when) return null;
+    return spokenTime(plan.when, this.lang, this.options.profile.timezone, this.now());
+  }
+
   private newUtterance(onFirstWords: () => void): Utterance {
-    const { profile, wire, callback } = this.options;
-    const ownerHasDecided = callback?.flow.plan.decision === "accept";
-    const gate = new ReplyGate({ profile, lang: this.lang, ownerHasDecided, now: this.now });
+    const { profile, wire } = this.options;
+    const gate = new ReplyGate({ profile, lang: this.lang, plannedVisit: this.plannedVisit(), now: this.now });
     this.speaking = new Utterance({
       wire,
       transcript: this.transcript,

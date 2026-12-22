@@ -130,7 +130,7 @@ describe("the third of the model budget kept for phone callers", () => {
     await expect(brain.summarise(profile(), heard("phone"))).rejects.toThrow();
     expect(await spent()).toBeGreaterThan(0.4);
     const before = sent.length;
-    const plan = { decision: "accept" as const, spokenPlan: "Asha will call.", job: "door" };
+    const plan = { decision: "accept" as const, when: null, spokenPlan: "Asha will call.", job: "door" };
     await expect(brain.draftProfile("I'm a carpenter in Pune")).rejects.toThrow("budget");
     await expect(collect(brain.reply(ask([turn("caller", "hi")], { channel: "practice" })))).rejects.toThrow("budget");
     await expect(brain.readCallbackReply({ ...plan, channel: "practice" }, "yes")).rejects.toThrow("budget");

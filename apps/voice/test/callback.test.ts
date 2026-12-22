@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { callbackOpening, spokenTime } from "../src/call/callback-lines.js";
 import { newCall } from "../src/call/record.js";
 import { MemoryStore } from "../src/store/memory.js";
-import { business, profile, startLine, waitFor } from "./helpers.js";
+import { business, FakeModel, profile, startLine, waitFor } from "./helpers.js";
 
 const IN_TWO_DAYS = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -16,11 +16,11 @@ function decided(kind: DecisionKind, when: string | null): CallRecord & { decisi
   return { ...call, callerLanguage: "en", status: "ready", summary, decision };
 }
 
-async function phoneBack(kind: DecisionKind, when: string | null = IN_TWO_DAYS) {
+async function phoneBack(kind: DecisionKind, when: string | null = IN_TWO_DAYS, brain?: FakeModel) {
   const store = new MemoryStore();
   const parent = decided(kind, when);
   await store.saveCall(parent);
-  const line = await startLine({ store, start: { parent } });
+  const line = await startLine({ store, start: { parent }, ...(brain && { brain }) });
   return { line, decision: async () => (await store.getCall("parent"))?.decision };
 }
 
@@ -83,6 +83,29 @@ describe("phoning the customer back", () => {
     const { line, decision } = await phoneBack("call_back");
     await line.session.close();
     expect(await decision()).toMatchObject({ status: "failed", outcome: "no_answer", customerReply: null });
+  });
+});
+
+describe("what the model may say about the visit", () => {
+  const visit = (lang: "en" | "es") => spokenTime(IN_TWO_DAYS, lang, profile().timezone, new Date());
+  const ask = async (when: string | null, reply: string, lang?: string) => {
+    const { line } = await phoneBack("accept", when, new FakeModel([reply]));
+    const before = line.spoken().length;
+    await line.say(lang === "es" ? "¿Cuándo dijo que viene?" : "When did you say that was?", lang);
+    return { said: line.spoken().slice(before), rules: (await line.record()).rules.map(({ rule }) => rule) };
+  };
+
+  it.each([null, IN_TWO_DAYS])("is never a promise of its own (planned for %s)", async (when) => {
+    const { said, rules } = await ask(when, "Asha will definitely be there at 7 tomorrow, that's guaranteed.");
+    expect(said).not.toMatch(/definitely|guaranteed|tomorrow/);
+    expect(rules).toEqual(["promise"]);
+  });
+
+  it("can be the owner's plan, in the language being spoken", async () => {
+    const english = await ask(IN_TWO_DAYS, `Asha will come on ${visit("en")}.`);
+    expect(english).toMatchObject({ said: expect.stringContaining("Asha will come on"), rules: [] });
+    const spanish = await ask(IN_TWO_DAYS, `Asha irá el ${visit("es")}`, "es");
+    expect(spanish).toMatchObject({ said: expect.stringContaining("Asha irá el"), rules: [] });
   });
 });
 

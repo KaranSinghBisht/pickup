@@ -95,7 +95,7 @@ export class Calls {
     const described = parent.summary?.jobForCaller;
     const job = described && isSayable(described, profile) ? described : LINES[lang].yourRequest;
     const opening = callbackOpening({ profile, lang, decision, when, job, now: this.now() });
-    const plan: CallbackPlan = { channel: call.channel, decision, spokenPlan: opening.plan, job };
+    const plan: CallbackPlan = { channel: call.channel, decision, when, spokenPlan: opening.plan, job };
     const flow = new CallbackFlow(plan, profile, async (words, spoken) => {
       try {
         return await this.deps.brain.readCallbackReply(plan, words, spoken);

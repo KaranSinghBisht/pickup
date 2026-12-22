@@ -15,6 +15,8 @@ export type BrainKind = CallRecord["brain"];
 export interface CallbackPlan {
   channel: CallRecord["channel"];
   decision: DecisionKind;
+  /** The day and time the owner chose, as an ISO date. */
+  when: string | null;
   /** The plan as it was said to the customer in the fixed opening. */
   spokenPlan: string;
   job: string;
