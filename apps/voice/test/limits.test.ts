@@ -3,6 +3,7 @@ import { loadConfig } from "../src/config.js";
 import { DailyLimits, type CallSource } from "../src/limits/daily.js";
 import { MemoryStore } from "../src/store/memory.js";
 import { today } from "../src/store/store.js";
+import { PracticePlaces } from "../src/practice/places.js";
 
 const CALLER = "+14155550123";
 const other = (index: number) => `+1415555${1000 + index}`;
@@ -106,5 +107,17 @@ describe("calls per number", () => {
     expect(await allowed(Array.from({ length: 60 }, () => limits.admitCall("incoming", null)))).toBe(50);
     // Browser calls have no number either, but those visitors have their own limits.
     expect(await allowed(Array.from({ length: 12 }, () => limits.admitCall("browser", null)))).toBe(12);
+  });
+});
+
+describe("practice places", () => {
+  it("counts one home's IPv6 addresses together", () => {
+    const places = new PracticePlaces();
+    const visitor = (last: number, network = "2001:db8:1:1") => ({ ownerId: `owner-${network}-${last}`, ip: `${network}::${last}` });
+    const taken = Array.from({ length: 10 }, (_, last) => places.take(visitor(last + 1)));
+    expect(taken.filter(Boolean)).toHaveLength(4);
+    expect(places.take(visitor(1, "2001:db8:1:2"))).not.toBeNull();
+    taken[0]?.();
+    expect(places.hasRoom(visitor(11))).toBe(true);
   });
 });

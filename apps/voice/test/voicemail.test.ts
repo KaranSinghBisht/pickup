@@ -150,6 +150,7 @@ describe("a greeting on a call back", () => {
   it.each([
     "Yes that's fine, and if I'm out just leave a message with my wife",
     "Maria's phone, you've reached her husband. Yes, tell Asha that's fine",
+    "Oh yes, I know why you're calling. That works.",
   ])("doesn't lose a yes that mentions a message (%s)", async (words) => {
     const { line, decision } = await phoneBack(() => 60_000);
     await line.say(words);

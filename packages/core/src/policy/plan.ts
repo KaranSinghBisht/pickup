@@ -1,5 +1,6 @@
 import type { LanguageCode } from "../languages.ts";
-import { clocksIn, daysIn, sameClock } from "./clock.ts";
+import { clausesUnless } from "./clauses.ts";
+import { clocksIn, daysIn, halfIn, sameClock, type Clock } from "./clock.ts";
 import { normalise, wholeWords } from "./text.ts";
 
 /** Plain words for a visit. Anything else, such as "definitely", "booked" or "seven", isn't the owner's. */
@@ -46,15 +47,39 @@ export function isOpeningHours(sentence: string, ownerName: string): boolean {
   return OPENING.test(text) && !text.includes(normalise(ownerName)) && clocksIn(wordsIn(sentence)).length !== 1;
 }
 
+/** Passing on what the customer wants: "I'll tell Asha that Monday suits you better." Not "I'll tell you". */
+const PASSING_ON = wholeWords(
+  "i(?:'ll| will|'ve| have| can)(?: also)? (?:(?:tell|ask|let|told|asked)(?! you)|pass|passed|mention|note|noted)|" +
+    "(?:le|se lo) (?:diré|pasaré|preguntaré|comentaré|paso|comento)|voy a (?:decirle|pasarle|preguntarle|comentarle)|anot(?:o|é|aré)|he anotado|" +
+    "(?:बता|पूछ|पहुँचा|पहुंचा|भेज) (?:दूँगा|दूंगा|दूँगी|दूंगी|लूँगा|लूंगा|लूँगी|लूंगी)|नोट कर (?:लिया|लेता|लेती|लूँगा|लूँगी)",
+);
+/** Politeness, and the customer's own call: "Can I help with anything else today?", "You called this morning." */
+const SMALL_TALK = wholeWords(
+  "(?:anything|something) else|help you|thanks?|thank you|your time|you (?:called|phoned|rang)|" +
+    "algo más|ayudar\\p{L}*|gracias|llamó|और कुछ|कुछ और|मदद|धन्यवाद|शुक्रिया|आपने (?:कॉल|फ़ोन|फोन)",
+);
+const NOW = new Set(["today", "hoy", "आज"]);
+
+const asText = ({ hour, minute, half }: Clock) => `${hour}:${String(minute).padStart(2, "0")}${half ? ` ${half}` : ""}`;
+
 /**
  * The day or time in a sentence that isn't the owner's, or null. Unlike a promise,
  * it counts in a question or after a "no": a customer who hears "5 PM" remembers 5 PM.
  */
 export function otherTime(sentence: string, ownersTime: string): string | null {
-  const [words, planned] = [wordsIn(sentence), wordsIn(ownersTime)];
+  const planned = wordsIn(ownersTime);
   const [ownersClock] = clocksIn(planned);
-  const clock = clocksIn(words).find((said) => !ownersClock || !sameClock(said, ownersClock));
-  if (clock) return `${clock.hour}:${String(clock.minute).padStart(2, "0")}${clock.half ? ` ${clock.half}` : ""}`;
   const ownersDays = daysIn(planned);
-  return daysIn(words).find((day) => !ownersDays.includes(day)) ?? null;
+  const otherIn = (clause: string): string | null => {
+    const words = wordsIn(clause);
+    const isSmallTalk = SMALL_TALK.test(clause);
+    const clocks = clocksIn(words);
+    const clock = clocks.find((said) => !ownersClock || !sameClock(said, ownersClock));
+    if (clock) return asText(clock);
+    const day = daysIn(words).find((name) => !ownersDays.includes(name) && !(isSmallTalk && NOW.has(name)));
+    if (day || isSmallTalk || clocks.length > 0) return day ?? null;
+    const half = halfIn(words);
+    return half && ownersClock?.half && half !== ownersClock.half ? half : null;
+  };
+  return clausesUnless(normalise(sentence), (clause) => PASSING_ON.test(clause)).map(otherIn).find(Boolean) ?? null;
 }

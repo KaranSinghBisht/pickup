@@ -1,4 +1,5 @@
 import { agreedDayIn, isAboutVisit } from "./agreed-days.ts";
+import { clausesUnless } from "./clauses.ts";
 import { firstMatch, normalise, wholeWords } from "./text.ts";
 
 const DAY = "today|tomorrow|tonight|this (?:morning|afternoon|evening)|monday|tuesday|wednesday|thursday|friday|saturday|sunday";
@@ -31,13 +32,25 @@ const COMMITMENTS = [
   wholeWords(`(?:cita|visita) (?:es|será|queda) (?:${DIA})`),
 ];
 
-/** Words that make a commitment conditional or deny it, which is fine to say. */
+/** Words that make a commitment conditional or deny it, which is fine to say. "After 5" isn't a condition. */
 const NOT_A_PROMISE = wholeWords(
-  "nothing|nobody|never|hasn't|haven't|doesn't|not|isn't|aren't|won't|can't|cannot|until|unless|once|if|whether|नहीं|बाद|अगर|जब तक|no|hasta|cuando|si",
+  "nothing|nobody|never|hasn't|haven't|doesn't|don't|not|isn't|aren't|won't|can't|cannot|until|unless|once|if|whether|नहीं|(?<!बजे के )बाद|अगर|जब तक|no|hasta|cuando|si",
 );
+
+/** Nothing is promised while it's still up to the owner: "Once Asha confirms, you'll be booked." */
+const UP_TO_OWNER = wholeWords(
+  "(?:if|once|until|unless|when|after) [\\p{L}']+ (?:has |have )?(?:confirm|agree|approve|accept)\\p{L}*|" +
+    "(?:cuando|hasta que|si|una vez que) \\p{L}+ (?:lo |la )?(?:confirm|acept)\\p{L}*|" +
+    "(?:कन्फर्म|कन्फ़र्म|पक्का) (?:करने|होने) के बाद|(?:जब तक|अगर|जब) [\\p{L}\\p{M}]+ (?:कन्फर्म|कन्फ़र्म|पक्का)",
+);
+
+/** A sentence that asks from its first word. "They'll be there at 5, okay?" only asks at the end. */
+const ASKS_THROUGHOUT = /^(?:so |and |or |then )?(?:am|is|are|do|does|did|can|could|will|would|should|have|has|what|when|where|which|who|how|why|क्या)\s/u;
+const SPANISH_QUESTION = /¿[^?]*\?/gu;
 
 /** The "no" in these is reassurance. It doesn't deny the promise that follows. */
 const REASSURANCE = wholeWords("no (?:problem|problema|worries|trouble)|not a problem|no hay (?:ningún )?problema|no se preocupe|कोई बात नहीं|कोई दिक्कत नहीं|चिंता न करें");
+const THANKS = wholeWords("thank(?:s| you)(?: so much| very much)? for (?:calling|phoning|your call|the call)|gracias por (?:llamar\\p{L}*|su llamada)|(?:कॉल|फ़ोन|फोन) करने के लिए (?:धन्यवाद|शुक्रिया)");
 
 /** "Your call will come" and "your message will reach them" aren't visits. */
 const HINDI_CALLBACK = wholeWords(
@@ -52,9 +65,11 @@ export function commitmentIn(words: string): string | null {
 
 /** Why this sentence promises something only the owner can promise, or null. */
 export function promiseProblem(sentence: string): string | null {
-  const whole = normalise(sentence);
-  const text = whole.replace(HINDI_CALLBACK, "").replace(REASSURANCE, "");
-  if (text.trimEnd().endsWith("?") || NOT_A_PROMISE.test(text)) return null;
-  const match = firstMatch(COMMITMENTS, text) ?? (isAboutVisit(whole) ? agreedDayIn(text) : null);
+  const whole = normalise(sentence).replace(THANKS, "").replace(REASSURANCE, "").trim();
+  if (UP_TO_OWNER.test(whole) || (whole.endsWith("?") && ASKS_THROUGHOUT.test(whole))) return null;
+  const text = whole.replace(SPANISH_QUESTION, "").replace(HINDI_CALLBACK, "");
+  const statements = clausesUnless(text, (clause) => clause.endsWith("?") || NOT_A_PROMISE.test(clause));
+  const promiseIn = (clause: string) => firstMatch(COMMITMENTS, clause) ?? (isAboutVisit(whole) ? agreedDayIn(clause) : null);
+  const match = statements.map(promiseIn).find(Boolean);
   return match ? `Only the owner can promise this: "${match}"` : null;
 }

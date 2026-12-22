@@ -23,3 +23,5 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6) | Fixed what they showed, turned them into tests, and added "Call them again" and "Change your answer" for callbacks without a clear answer |
 | Wed Dec 23 | Claude Code (Opus 5.6) | The backup script no longer takes "okay, how much will it cost?" as a yes; Claude no longer says another time back to the customer |
 | Wed Dec 23 | Claude Code (Opus 5.6) | Practice calls can use Deepgram: a natural voice in English and Spanish, and an open microphone that works out the language. Off until `DEEPGRAM_API_KEY` is set |
+| Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Second re-check: promises beside a "no", ordinary callback sentences replaced, practice places per full IPv6 address |
+| Wed Dec 23 | Claude Code (Opus 5.6) | Fixed those: rules now judge each part of a sentence, and callbacks allow small talk, lengths of time and passing on a request |

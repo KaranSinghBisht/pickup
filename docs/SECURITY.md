@@ -2,7 +2,8 @@
 
 Reviewed Tue Dec 22, 2026 by a separate agent, which tried attacks against fakes of Twilio and Claude. No real call or
 model request was part of it. Checked again Wed Dec 23 after the first real Claude conversations: three medium and four
-low findings, fixed the same night and tested by the author, not yet re-checked by the reviewer.
+low findings, fixed the same night. The re-check found four of them closed, two partly, and one that needs real Claude to
+confirm. What was left is fixed and tested by the author: a "no" or a question no longer excuses a promise beside it.
 
 ## How the money is protected
 

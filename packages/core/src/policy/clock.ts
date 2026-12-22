@@ -24,11 +24,16 @@ const NAMED = new Map<string, Clock>([
 ]);
 
 /** Words that make the number after them a time: "at five". */
-const BEFORE = list("at around by until before after about past till");
+const BEFORE = list("at around by until before after past till between");
 /** "a las cinco", "son las 5", but not "las dos cosas". */
-const BEFORE_LAS = list("a sobre hasta desde de son para");
+const BEFORE_LAS = list("a sobre hasta desde de son para entre y");
+/** "About five" is a time, unless it's about five of something. */
+const AFTER_ABOUT = list("am pm o oclock or and if on in today tonight tomorrow monday tuesday wednesday thursday friday saturday sunday");
+/** A length of time, not a time: "two hours", "30 minutos". */
+const LENGTHS = list("hour hours hr hrs minute minutes min mins day days week weeks hora horas minuto minutos día días घंटा घंटे घण्टे मिनट दिन".normalize("NFC"));
+const MINUTE_WORDS = new Map([["ten", 10], ["fifteen", 15], ["twenty", 20], ["thirty", 30], ["forty", 40], ["fifty", 50], ["diez", 10], ["quince", 15], ["veinte", 20], ["दस", 10], ["बीस", 20]]);
 /** Words that make the number before them a time: "5 o'clock", "5 बजे". */
-const AFTER = list("am pm o oclock बजे बजकर thirty");
+const AFTER = list("am pm o oclock बजे बजकर fifteen thirty forty");
 const HINDI_HALF_PAST = "साढ़े".normalize("NFC");
 
 const PART_OF_DAY = new Map<string, "am" | "pm">([
@@ -46,9 +51,11 @@ function numberIn(word: string): { hour: number; minute: number } | null {
 const pair = (words: readonly string[], index: number) => `${words[index] ?? ""} ${words[index + 1] ?? ""}`;
 
 function isTimeAt(words: readonly string[], index: number): boolean {
-  const before = words[index - 1] ?? "";
+  const [before, after] = [words[index - 1] ?? "", words[index + 1] ?? ""];
+  if (LENGTHS.has(after)) return false;
+  const isAbout = before === "about" && (after === "" || AFTER_ABOUT.has(after) || MINUTE_WORDS.has(after));
   const isLas = (before === "las" || before === "la") && BEFORE_LAS.has(words[index - 2] ?? "");
-  const isMarked = isLas || BEFORE.has(before) || AFTER.has(words[index + 1] ?? "");
+  const isMarked = isLas || isAbout || BEFORE.has(before) || AFTER.has(after);
   const hasPart = ["in the", "de la", "en punto", "y media", "y cuarto", "menos cuarto"].includes(pair(words, index + 1));
   return isMarked || hasPart || words[index]?.includes(":") === true || pair(words, index - 2) === "quarter to";
 }
@@ -66,9 +73,19 @@ function extraMinutes(words: readonly string[], index: number): number {
   const said = pair(words, index - 2);
   const next = pair(words, index + 1);
   const before = words[index - 1] ?? "";
-  if (said === "half past" || next === "y media" || words[index + 1] === "thirty" || before === HINDI_HALF_PAST) return 30;
+  if (said === "half past" || next === "y media" || before === HINDI_HALF_PAST) return 30;
   if (said === "quarter past" || next === "y cuarto" || before === "सवा") return 15;
-  return said === "quarter to" || next === "menos cuarto" || before === "पौने" ? -15 : 0;
+  if (said === "quarter to" || next === "menos cuarto" || before === "पौने") return -15;
+  return minutesAfter(words, index);
+}
+
+/** "Five fifteen", "five forty-five", "cinco y diez", "पाँच बजकर दस". */
+function minutesAfter(words: readonly string[], index: number): number {
+  const isJoined = ["y", "बजकर"].includes(words[index + 1] ?? "");
+  const at = index + (isJoined ? 2 : 1);
+  const tens = MINUTE_WORDS.get(words[at] ?? "") ?? 0;
+  const ones = tens >= 20 ? (HOUR_WORDS.get(words[at + 1] ?? "") ?? 0) : 0;
+  return tens + (ones < 10 ? ones : 0);
 }
 
 /** Every time of day in the words. */
@@ -102,12 +119,27 @@ const MONTHS = [
 const MONTH_NAMES = list(MONTHS.normalize("NFC"));
 const ORDINALS = list("st nd rd th तारीख");
 
+const WISHES = list("good nice great lovely wonderful buena buenas buenos feliz शुभ");
+
+/** The half of the day a sentence gives without a time, as in "Friday morning". A "good morning" doesn't count. */
+export function halfIn(words: readonly string[]): Clock["half"] {
+  const named = words.filter((word, index) => {
+    if (word === "mañana") return ["la", "de"].includes(words[index - 1] ?? "");
+    return word !== "am" && word !== "pm" && !WISHES.has(words[index - 1] ?? "");
+  });
+  return named.map((word) => PART_OF_DAY.get(word)).find((half) => half !== undefined) ?? null;
+}
+
 /** Day names, and numbers used as dates: "Friday", "January 2", "2 de enero", "the 5th". */
 export function daysIn(words: readonly string[]): string[] {
-  return words.filter((word, index) => {
-    if (DAY_NAMES.has(word)) return true;
-    if (!/^\d{1,2}$/.test(word)) return false;
-    const [before = "", after = "", after2 = ""] = [words[index - 1], words[index + 1], words[index + 2]];
-    return MONTH_NAMES.has(before) || MONTH_NAMES.has(after) || (after === "de" && MONTH_NAMES.has(after2)) || ORDINALS.has(after) || before === "el";
+  return words.flatMap((word, index) => {
+    if (DAY_NAMES.has(word)) return words[index - 1] === "next" ? [`next ${word}`] : [word];
+    return isDate(words, index) ? [word] : [];
   });
+}
+
+function isDate(words: readonly string[], index: number): boolean {
+  if (!/^\d{1,2}$/.test(words[index] ?? "")) return false;
+  const [before = "", after = "", after2 = ""] = [words[index - 1], words[index + 1], words[index + 2]];
+  return MONTH_NAMES.has(before) || MONTH_NAMES.has(after) || (after === "de" && MONTH_NAMES.has(after2)) || ORDINALS.has(after) || before === "el";
 }
