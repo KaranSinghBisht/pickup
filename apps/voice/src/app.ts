@@ -47,6 +47,7 @@ function addHealth(app: FastifyInstance, { brain, line, config }: Services): voi
     brain: brain.kind,
     phone: line !== null,
     demoNumber: line && config.twilio ? config.twilio.demoNumber : null,
+    callMe: line !== null && config.callMe,
   }));
 }
 

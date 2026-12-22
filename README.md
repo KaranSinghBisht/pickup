@@ -12,6 +12,7 @@ pnpm install
 pnpm dev        # web on http://localhost:3000, voice server on http://127.0.0.1:8787
 pnpm test
 pnpm typecheck
+pnpm eval       # scripted callers against the agent and its rules
 ```
 
 To use Claude and real phone calls, copy `.env.example` to `.env` and fill in the keys you have.

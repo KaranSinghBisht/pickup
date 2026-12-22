@@ -31,6 +31,8 @@ export const Health = z.object({
   /** True when Twilio is set up and real calls work. */
   phone: z.boolean(),
   demoNumber: z.string().nullable(),
+  /** True when visitors may ask the demo line to ring them. */
+  callMe: z.boolean(),
 });
 export type Health = z.infer<typeof Health>;
 

@@ -90,7 +90,7 @@ describe("keeping owners apart", () => {
 describe("the contract", () => {
   it("answers health and drafts in the agreed shapes", async () => {
     const { api } = await start();
-    expect(Health.parse((await api("GET", "/health")).body)).toEqual({ ok: true, brain: "script", phone: false, demoNumber: null });
+    expect(Health.parse((await api("GET", "/health")).body)).toEqual({ ok: true, brain: "script", phone: false, demoNumber: null, callMe: false });
     const draft = await api("POST", "/api/draft", { description: "I'm a carpenter in Pune, ₹300 a visit, no Sundays" });
     expect(DraftResponse.parse(draft.body)).toMatchObject({ brain: "script", profile: { area: "Pune" } });
   });

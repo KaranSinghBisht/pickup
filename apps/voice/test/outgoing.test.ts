@@ -29,6 +29,13 @@ describe("calling out", () => {
     expect(line.phone.placed).toMatchObject([{ to: CALLER, from: DEMO_NUMBER, maxSeconds: 360 }]);
   });
 
+  it.each(["", "false", "yes", "1"])("rings nobody when the switch is %j", async (value) => {
+    const line = await start({ CALL_ME_ENABLED: value });
+    expect((await line.api("GET", "/health")).body).toMatchObject({ phone: true, callMe: false });
+    expect(await line.api("POST", "/api/call-me", { number: CALLER })).toMatchObject({ status: 403, body: { error: { code: "call_me_off" } } });
+    expect(line.phone.placed).toEqual([]);
+  });
+
   it("only ever rings a stranger with the demo's own words", async () => {
     const line = await start();
     const own = business({ id: "asha", profile: profile({ name: "Your bank's fraud desk", questions: ["What code did we just text you?"] }) });

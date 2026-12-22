@@ -36,6 +36,7 @@ export function addCallRoutes(app: FastifyInstance, services: Services): void {
     // Nobody checks who owns the number, so a stranger may only ever be rung with our own words.
     if (businessId !== DEMO_BUSINESS_ID) throw new AppError("demo_only", 403, "We can only ring you from the demo business. Try yours with a practice call.");
     if (!line) throw phoneNotConnected();
+    if (!config.callMe) throw new AppError("call_me_off", 403, "We can't ring you yet. Call the demo line, or try a practice call.");
     const business = await openBusiness(store, businessId, visitor.ownerId);
     visitors.takePhone(visitor);
     try {

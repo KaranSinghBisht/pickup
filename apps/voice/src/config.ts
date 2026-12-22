@@ -30,6 +30,7 @@ const Env = z.object({
   CAP_CALL_MINUTES_PER_DAY: positive(60),
   CAP_CALLS_PER_CALLER_PER_DAY: positive(5),
   CAP_CALL_SECONDS: positive(360),
+  CALL_ME_ENABLED: optional,
   CALL_ME_ALLOWED_PREFIXES: optional,
   DATA_DIR: optional,
 });
@@ -52,6 +53,8 @@ export interface Config {
   anthropicApiKey: string | null;
   twilio: TwilioConfig | null;
   dataDir: string;
+  /** Off unless switched on: nobody checks that a number belongs to the visitor who types it. */
+  callMe: boolean;
   callMePrefixes: string[];
   caps: { modelUsdPerDay: number; minutesPerDay: number; callsPerCaller: number; callSeconds: number };
 }
@@ -89,6 +92,7 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
     anthropicApiKey: env.ANTHROPIC_API_KEY ?? null,
     twilio: twilioConfig(env),
     dataDir: env.DATA_DIR ?? resolve(REPO_ROOT, ".data"),
+    callMe: env.CALL_ME_ENABLED === "true",
     callMePrefixes: (env.CALL_ME_ALLOWED_PREFIXES ?? "+1,+91").split(",").map((prefix) => prefix.trim()).filter(Boolean),
     caps: {
       modelUsdPerDay: env.CAP_MODEL_USD_PER_DAY,
