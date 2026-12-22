@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Reserve } from "../../limits/daily.js";
 import type { CallNotes } from "../brain.js";
 import { WRITING_MODEL } from "./cost.js";
+import { quote } from "./quote.js";
 import { writeStructured } from "./write.js";
 
 const NotesSchema = z.object({
@@ -35,7 +36,7 @@ function systemPrompt(owner: LanguageCode, caller: LanguageCode): string {
 function transcriptFor(call: CallRecord, owner: LanguageCode): string {
   const turns = call.transcript.map((turn) => {
     const translate = turn.lang === owner ? "no" : "yes";
-    return `<turn id="${turn.id}" who="${turn.who}" translate="${translate}">${turn.text}</turn>`;
+    return `<turn id="${turn.id}" who="${turn.who}" translate="${translate}">${quote(turn.text)}</turn>`;
   });
   return `<transcript>\n${turns.join("\n")}\n</transcript>`;
 }

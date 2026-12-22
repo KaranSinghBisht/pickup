@@ -43,6 +43,12 @@ const HINDI_CALLBACK = wholeWords(
   `(?:कॉल|फ़ोन|फोन|जवाब)\\s+(?:आएगा|आएगी|आ जाएगी|आ जाएगा)|(?:बात|संदेश|मैसेज|जानकारी|अनुरोध)(?:\\s+${HINDI_WORD}){0,3}\\s+(?:पहुँच|पहुंच) जाए(?:गा|गी)`,
 );
 
+/** Words of commitment anywhere, even in a question or after a "not". For words we'd repeat, not say ourselves. */
+export function commitmentIn(words: string): string | null {
+  const text = normalise(words).replace(HINDI_CALLBACK, "");
+  return COMMITMENTS.map((pattern) => text.match(pattern)?.[0]).find(Boolean) ?? null;
+}
+
 /** Why this sentence promises something only the owner can promise, or null. */
 export function promiseProblem(sentence: string): string | null {
   const text = normalise(sentence).replace(HINDI_CALLBACK, "").replace(REASSURANCE, "");

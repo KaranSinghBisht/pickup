@@ -5,6 +5,7 @@ import type { Reserve } from "../../limits/daily.js";
 import type { Draft } from "../brain.js";
 import { COUNTRY_DEFAULTS } from "../script/draft-data.js";
 import { WRITING_MODEL } from "./cost.js";
+import { quote } from "./quote.js";
 import { writeStructured } from "./write.js";
 
 /** Looser than BusinessProfile, because the model can't be held to lengths and formats. */
@@ -82,7 +83,7 @@ export function toDraft(raw: RawDraft, description: string): Draft {
 }
 
 export async function draftWithClaude(client: Anthropic, description: string, reserve: Reserve): Promise<Draft> {
-  const input = `<description>\n${description}\n</description>`;
+  const input = `<description>\n${quote(description)}\n</description>`;
   // The web app waits 45 seconds, so stop early enough to fall back to the script.
   const task = { model: WRITING_MODEL, schema: DraftSchema, system: SYSTEM, input, maxTokens: 6_000, timeoutMs: 35_000, retries: 0 };
   return toDraft(await writeStructured(client, task, reserve), description);

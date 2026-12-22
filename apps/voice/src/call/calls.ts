@@ -11,6 +11,7 @@ import { claimedBy } from "./decisions.js";
 import type { Wire } from "./messages.js";
 import { speakingMs } from "./playback.js";
 import { newCall, type NewCall } from "./record.js";
+import { isSayable } from "./sayable.js";
 import { CallSession, type Log, type SessionOptions } from "./session.js";
 import { writeUpCallback, writeUpInbound } from "./write-up.js";
 
@@ -91,7 +92,8 @@ export class Calls {
     const { profile } = business;
     const lang = call.callerLanguage ?? profile.languages[0] ?? "en";
     const { kind: decision, when } = parent.decision;
-    const job = parent.summary?.jobForCaller ?? LINES[lang].yourRequest;
+    const described = parent.summary?.jobForCaller;
+    const job = described && isSayable(described, profile) ? described : LINES[lang].yourRequest;
     const opening = callbackOpening({ profile, lang, decision, when, job, now: this.now() });
     const plan: CallbackPlan = { decision, spokenPlan: opening.plan, job };
     const flow = new CallbackFlow(plan, profile, async (words, spoken) => {
