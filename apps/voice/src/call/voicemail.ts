@@ -57,8 +57,11 @@ function composed(pattern: RegExp): RegExp {
 
 const tidy = (words: string) => words.normalize("NFC").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
 
+/** Where an answer starts: a sentence, or after "but", "so" and "and". Not in "make sure to" or "Bienvenido a Claro". */
+const ANSWER_STARTS = String.raw`(?:^|[.!?।¡¿]\s*|,\s*(?:but|so|and|pero|y|लेकिन|पर)\s+)(?:(?:hi|hello|oh|ah|um|well|ok|okay|hola|bueno|नमस्ते|हेलो|अरे)[,.!]?\s+)*`;
+const YES_WORDS = String.raw`yes|yeah|yep|sure|that works|that's (?:fine|good|okay|ok)|sí|claro que sí|claro[,.!]|perfecto|está bien|हाँ|हां|जी (?:हाँ|हां)|(?<!नमस्ते )जी[,।]|ठीक है`;
 /** "Yes, that's fine, and leave a message with my wife." A greeting has nothing to say yes to. */
-const YES = composed(/(?<!\p{L})(?:yes|yeah|yep|sure|that works|that's (?:fine|good|okay|ok)|sí|claro|perfecto|está bien|हाँ|हां|जी|ठीक है)(?![\p{L}\p{M}])/u);
+const YES = composed(new RegExp(`${ANSWER_STARTS}(?:${YES_WORDS})(?![\\p{L}\\p{M}])`, "u"));
 
 export const saysYes = (words: string): boolean => YES.test(tidy(words));
 

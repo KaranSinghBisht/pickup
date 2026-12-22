@@ -89,6 +89,24 @@ describe("the agent's voice in a practice call", () => {
     expect(broke.deepgram.spoken).toEqual([]);
   });
 
+  it("asks for one sentence at a time", async () => {
+    const { deepgram, say, sounds, voiced } = await practise();
+    deepgram.answer.delayMs = 20;
+    for (let turn = 0; turn < 8; turn += 1) say("My sink is leaking");
+    await waitFor(() => voiced().length > 8 && sounds().length === voiced().length, 5_000);
+    expect(deepgram.busiest()).toBe(1);
+  });
+
+  it("leaves the talking to the page for a while after Deepgram fails", async () => {
+    const { deepgram, say, sounds, voiced } = await practise();
+    await waitFor(() => voiced().length >= 2 && sounds().length === voiced().length);
+    deepgram.answer.status = 500;
+    const [asked, count] = [deepgram.spoken.length, sounds().length];
+    for (let turn = 0; turn < 3; turn += 1) say("My sink is leaking");
+    await waitFor(() => sounds().length >= count + 3 && sounds().length === voiced().length);
+    expect(deepgram.spoken).toHaveLength(asked + 1);
+  });
+
   it("finishes the goodbye before the line closes", async () => {
     const { deepgram, say, frames, sounds, voiced, closed, events } = await practise({ CAP_CALL_SECONDS: "360" });
     await waitFor(() => sounds().length >= 1);
@@ -104,8 +122,8 @@ describe("the agent's voice in a practice call", () => {
 describe("listening in a practice call", () => {
   const sound = Buffer.alloc(3_200, 1);
 
-  async function listening(env: Record<string, string> = {}) {
-    const call = await practise(env);
+  async function listening(env: Record<string, string> = {}, before: object[] = []) {
+    const call = await practise(env, before);
     call.send({ type: "listen", on: true });
     call.socket.send(sound); // Sent before Deepgram's line is open, so it has to be kept.
     await waitFor(() => call.deepgram.lines[0]?.bytes === sound.length);
@@ -137,9 +155,9 @@ describe("listening in a practice call", () => {
   });
 
   it("only pays for the sound it was sent", async () => {
-    const { line, send, deepgramLine, events } = await listening();
+    const { line, send, deepgramLine, events } = await listening({}, [{ type: "voice", on: false }]);
     const before = await spent(line);
-    expect(before).toBeGreaterThan(costOfListening(360));
+    expect(before).toBeCloseTo(costOfListening(360), 9);
     send({ type: "listen", on: false });
     await waitFor(() => events().some((event) => event.type === "deaf"));
     expect(deepgramLine.told).toContain("CloseStream");
@@ -169,6 +187,13 @@ describe("listening in a practice call", () => {
     const { socket, closed } = await listening();
     for (let piece = 0; piece < 1_250; piece += 1) socket.send(Buffer.alloc(2));
     expect(await closed).toBe(1008);
+  });
+
+  it("cuts off a page that sends sound in bigger pieces than ours does", async () => {
+    const { socket, closed, deepgramLine } = await listening();
+    socket.send(Buffer.alloc(3_202));
+    expect(await closed).toBe(1008);
+    expect(deepgramLine.bytes).toBe(sound.length);
   });
 
   it("stops opening lines for a page that mutes over and over", async () => {

@@ -3,7 +3,8 @@
 Reviewed Tue Dec 22, 2026 by a separate agent, which tried attacks against fakes of Twilio and Claude. No real call or
 model request was part of it. Checked again Wed Dec 23 after the first real Claude conversations: three medium and four
 low findings, fixed the same night. The re-check found four of them closed, two partly, and one that needs real Claude to
-confirm. What was left is fixed and tested by the author: a "no" or a question no longer excuses a promise beside it.
+confirm. A third look, at Deepgram and the callback rules, found one high (a flood of messages froze the voice server),
+three medium and four low. All are fixed and tested by the author; the reviewer hasn't re-checked those fixes yet.
 
 ## How the money is protected
 
@@ -13,7 +14,10 @@ confirm. What was left is fixed and tested by the author: a "no" or a question n
 - Limits per visitor, per address and per phone number sit on top.
 - Deepgram's voice and listening in practice calls count against `CAP_MODEL_USD_PER_DAY` too. Its key stays on the voice
   server: the page sends its microphone over the practice call's own connection, and only sentences the agent really says
-  are spoken. Every request asks Deepgram not to keep the sound or the words (`mip_opt_out`).
+  are spoken. Every request asks Deepgram not to keep the sound or the words (`mip_opt_out`). Its docs say they're then
+  not stored after the reply, and that usage records without sound or words stay for 90 days or more. The practice page
+  tells visitors about Deepgram.
+- Each practice call asks Deepgram for one sentence at a time and may only send sound in the pieces our page makes.
 - These are our own limits. Also set a spend limit in the Anthropic Console, and usage triggers and voice geographic
   permissions in the Twilio console.
 
@@ -37,10 +41,9 @@ confirm. What was left is fixed and tested by the author: a "no" or a question n
 
 - Limits per address count an IPv6 /64 as one, and new businesses also count a /48 (60 a day). Someone with many
   separate networks can still get past them and fill our 1,000 places, which refuses new sign-ups but deletes nothing.
-- On a callback, a day or time that isn't the owner's is stopped and theirs is said instead. It reads the ways of
-  saying a time that we thought of, in English, Hindi and Spanish.
-- The limit on every connection (`apps/voice/src/limits/sockets.ts`) was added after a reviewer froze the voice server
-  with tiny messages sent after the goodbye. It's tested, but the reviewer hasn't re-checked it.
+- On a callback, a day or time that isn't the owner's is stopped and theirs is said instead. Any bare hour counts as a
+  time ("No, it's 5"), but it only knows the wordings we and the reviewer thought of, in English, Hindi and Spanish.
+- Every connection has one limit (`apps/voice/src/limits/sockets.ts`), and one that breaks a rule is cut in a second.
 - Nothing here limits how many connections one address opens, or a flood of ordinary web requests. The host in front of
   the voice server has to do that.
 - Telling a recording from a person is a guess. When unsure, the owner is told so and can have the customer

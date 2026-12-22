@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { isVoicemail, soundsRecorded } from "../src/call/voicemail.js";
+import { isVoicemail, saysYes, soundsRecorded } from "../src/call/voicemail.js";
 import { newCall } from "../src/call/record.js";
 import { MemoryStore } from "../src/store/memory.js";
 import { testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
@@ -82,6 +82,36 @@ describe("telling a recorded greeting from a person", () => {
   it.each(ANSWERS)("takes as an answer: %s", (words) => expect(soundsRecorded(words)).toBe(false));
   it.each(GREETINGS)("hears a machine in: %s", (words) => expect(isVoicemail(words)).toBe(true));
   it.each(PEOPLE)("hears a person in: %s", (words) => expect(isVoicemail(words)).toBe(false));
+});
+
+describe("a yes beside words that sound recorded", () => {
+  it.each([
+    "Hi, this is Maria. Please make sure to leave your name and number.",
+    "You've reached Tom. I'm not sure when I'll be back, so leave a message.",
+    "You've reached Dana's phone. Leave a message, yes, even you, Mom.",
+    "Bienvenido a Claro. Deje su mensaje.",
+    "नमस्ते जी, मैसेज छोड़ दीजिए।",
+    "You've reached Sam. If it's urgent, text me, otherwise a message is fine, that's okay too. Leave your name.",
+    "Hi, you've reached Maria. Be sure to say your name.",
+    "You've reached Sam. Leave your name and number and I'll be sure to get back to you.",
+  ])("isn't in a greeting: %s", (words) => {
+    expect(soundsRecorded(words)).toBe(true);
+    expect(saysYes(words)).toBe(false);
+  });
+
+  it.each([
+    "Oh yes, I know why you're calling. That works.",
+    "Yes, that works. Sorry, say your name again.",
+    "Yes that's fine, just leave the details with my wife",
+    "Yes, fine, leave your number with my office",
+    "Sí, perfecto, ya sé el motivo de la llamada.",
+    "Yes that's fine, and if I'm out just leave a message with my wife",
+    "Yes, that works. You've reached me at a good time!",
+    "Maria's phone, you've reached her husband. Yes, tell Asha that's fine",
+    "I can't come to the phone, I'm cooking, but yes that works",
+    "जी, मैसेज छोड़ दीजिए, ठीक है",
+    "Claro, deje su mensaje con mi esposa.",
+  ])("is in a person's answer: %s", (words) => expect(saysYes(words)).toBe(true));
 });
 
 describe("a greeting on a call back", () => {

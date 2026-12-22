@@ -12,7 +12,7 @@ const CLOSE_WITHIN_MS = 3_000;
 const KEEP_ALIVE_MS = 4_000;
 /** The pause that ends a turn. People stop for breath in the middle of an address. */
 const PAUSE_MS = 500;
-/** About five seconds of sound, kept while the line opens. */
+/** About five seconds of sound, kept while the line opens or when Deepgram is slow to take it. */
 const MAX_WAITING_BYTES = SAMPLE_RATE * 2 * 5;
 /** Callers' words aren't kept to train anyone's models. */
 const PRIVATE = { mip_opt_out: "true" };
@@ -68,7 +68,10 @@ class DeepgramListener implements Listener {
   }
 
   hear(sound: Buffer): void {
-    if (this.socket.readyState === WebSocket.OPEN) return this.socket.send(sound);
+    if (this.socket.readyState === WebSocket.OPEN) {
+      if (this.socket.bufferedAmount <= MAX_WAITING_BYTES) this.socket.send(sound);
+      return;
+    }
     if (this.socket.readyState !== WebSocket.CONNECTING || this.waitingBytes + sound.length > MAX_WAITING_BYTES) return;
     this.waiting.push(sound);
     this.waitingBytes += sound.length;

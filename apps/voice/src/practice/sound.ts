@@ -18,8 +18,11 @@ const Control = z.discriminatedUnion("type", [
 type Said = Extract<PracticeEvent, { type: "text" }>;
 
 const BYTES_PER_SECOND = SAMPLE_RATE * 2;
-/** The page sends about ten pieces of sound a second. */
+/** The page sends ten pieces of sound a second, each a tenth of a second long. */
+const PIECE_BYTES = BYTES_PER_SECOND / 10;
 const PIECES_PER_MINUTE = 1_200;
+/** After the speech service fails, the page uses its own voice for a while, so nobody waits on it for every sentence. */
+const REST_AFTER_FAILURE_MS = 10_000;
 /** Each start opens a line to the speech service, so muting over and over is limited. */
 const LISTENS_PER_MINUTE = 20;
 const NOTHING = Buffer.alloc(0);
@@ -47,6 +50,7 @@ export class PracticeSound {
   /** Goes up when the caller talks over the agent, so sentences nobody will hear aren't paid for. */
   private round = 0;
   private wantsVoice = true;
+  private restsUntil = 0;
   private ears: { listener: Listener; spending: Promise<Spending>; bytes: number } | null = null;
 
   constructor(private readonly socket: WebSocket, private readonly deps: SoundDeps) {
@@ -64,8 +68,8 @@ export class PracticeSound {
     if (!this.wantsVoice || !lang || !event.token.trim() || !this.deps.speech.speaks(lang)) return this.send(JSON.stringify(event));
     this.send(JSON.stringify({ ...event, voiced: true }));
     const { round } = this;
-    const sound = this.soundOf(event.token.trim(), lang, round);
-    this.frames = this.frames.then(async () => this.send(await sound));
+    // One at a time, because the speech service only takes so many at once from everyone.
+    this.frames = this.frames.then(async () => this.send(await this.soundOf(event.token.trim(), lang, round)));
   }
 
   /** Settles once every sentence so far has its sound. */
@@ -75,13 +79,16 @@ export class PracticeSound {
 
   private async soundOf(text: string, lang: LanguageCode, round: number): Promise<Buffer> {
     const { speech, reserve, log } = this.deps;
+    const isWanted = () => round === this.round && this.socket.readyState === this.socket.OPEN;
+    if (!isWanted() || Date.now() < this.restsUntil) return NOTHING;
     let spending: Spending | null = null;
     try {
       spending = await reserve(costOfSpeaking(text));
-      if (round === this.round) return await speech.speak(text, lang);
+      if (isWanted()) return await speech.speak(text, lang);
       await spending.settle(0);
       return NOTHING;
     } catch (error) {
+      this.restsUntil = Date.now() + REST_AFTER_FAILURE_MS;
       if (error instanceof SpeechRefused) await spending?.settle(0);
       log.warn({ problem: describeError(error) }, "The page will use its own voice for a sentence");
       return NOTHING;
@@ -131,7 +138,7 @@ export class PracticeSound {
   }
 
   private hear(sound: Buffer): void {
-    if (!this.pieces.take("pieces")) return cutOff(this.socket, "Too much sound");
+    if (sound.length > PIECE_BYTES || !this.pieces.take("pieces")) return cutOff(this.socket, "Too much sound");
     const { ears } = this;
     if (!ears) return;
     if (ears.bytes / BYTES_PER_SECOND >= this.deps.maxSeconds) return this.stopListening();

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ServerEars } from "../features/practice/server-ears";
 import { Speaker } from "../features/practice/speaker";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -36,6 +37,74 @@ describe("the microphone", () => {
   it("keeps loud sound within range", () => {
     const loudest = record(48_000, () => 3, 0.2).flatMap((piece) => [...piece]);
     expect(Math.max(...loudest)).toBe(32_767);
+  });
+});
+
+describe("turning the microphone off", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  type Step = "permission" | "code" | "resume";
+
+  /** A pretend browser whose microphone gets stuck at one step until `unstick` is called. */
+  function browser(stuckAt: Step | null) {
+    const track = { isOn: false, stop() { track.isOn = false; } };
+    const ports: { onmessage: ((message: { data: ArrayBuffer }) => void) | null }[] = [];
+    let unstick = () => {};
+    const step = (name: Step) => (name === stuckAt ? new Promise<void>((resolve) => { unstick = resolve; }) : Promise.resolve());
+    const getUserMedia = async () => { await step("permission"); track.isOn = true; return { getTracks: () => [track] }; };
+    class AudioContext {
+      state = "running";
+      audioWorklet = { addModule: () => step("code") };
+      createMediaStreamSource() { return { connect() {} }; }
+      resume() { return step("resume"); }
+      async close() { this.state = "closed"; }
+    }
+    class AudioWorkletNode { port = { onmessage: null }; constructor() { ports.push(this.port); } }
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+    vi.stubGlobal("AudioContext", AudioContext);
+    vi.stubGlobal("AudioWorkletNode", AudioWorkletNode);
+    const sent: unknown[] = [];
+    const ears = new ServerEars(() => ({ send: (message: unknown) => { sent.push(message); } }) as never);
+    const stopped: (string | null)[] = [];
+    const listen = () => ears.listen({ onPartial() {}, onFinal() {}, onStop: (problem) => stopped.push(problem) });
+    const speak = () => ports.forEach((port) => port.onmessage?.({ data: new ArrayBuffer(2) }));
+    return { track, sent, stopped, listen, speak, unstick: () => unstick() };
+  }
+
+  it("sends sound while it's on, and nothing after", async () => {
+    const { track, sent, stopped, listen, speak } = browser(null);
+    const stop = listen();
+    await settle();
+    speak();
+    expect(track.isOn).toBe(true);
+    expect(sent).toEqual([{ type: "listen", on: true }, expect.any(ArrayBuffer)]);
+    stop();
+    speak();
+    expect(track.isOn).toBe(false);
+    expect(sent.slice(2)).toEqual([{ type: "listen", on: false }]);
+    expect(stopped).toEqual([null]);
+  });
+
+  it.each(["code", "resume"] as const)("works at once while it's still starting (%s)", async (stuckAt) => {
+    const { track, sent, listen, speak, unstick } = browser(stuckAt);
+    const stop = listen();
+    await settle();
+    expect(track.isOn).toBe(true);
+    stop();
+    expect(track.isOn).toBe(false);
+    speak();
+    unstick();
+    await settle();
+    speak();
+    expect(sent).toEqual([]);
+  });
+
+  it("works when permission comes after the call has ended", async () => {
+    const { track, sent, listen, unstick } = browser("permission");
+    listen()();
+    unstick();
+    await settle();
+    expect(track.isOn).toBe(false);
+    expect(sent).toEqual([]);
   });
 });
 

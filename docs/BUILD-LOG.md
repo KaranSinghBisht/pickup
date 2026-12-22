@@ -27,3 +27,5 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6) | Fixed those: rules now judge each part of a sentence, and callbacks allow small talk, lengths of time and passing on a request |
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Found that a flooded practice call could freeze the voice server, and suggested a fix |
 | Wed Dec 23 | Claude Code (Opus 5.6) | Reproduced it, found it also worked without a call, and put one limit on every connection |
+| Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Reviewed the Deepgram code and callbacks: a microphone that could stay on, greetings saved as a yes, too many voice requests at once |
+| Wed Dec 23 | Claude Code (Opus 5.6) | Fixed those, and rebuilt how callbacks spot a wrong day or time |

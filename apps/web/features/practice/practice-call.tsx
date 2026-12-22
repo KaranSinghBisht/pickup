@@ -24,7 +24,7 @@ interface PracticeCallProps {
   hasSpeech: boolean;
 }
 
-const SPEECH_NOTE = "No phone needed. Your browser will ask to use the microphone. Just talk, or type instead.";
+const SPEECH_NOTE = "No phone needed. Your browser will ask to use the microphone. Just talk, or type instead. A speech service called Deepgram turns your voice into text, and we ask it not to keep either.";
 const BROWSER_NOTE = "No phone needed. You'll hear your browser's voice here; real calls use a more natural one.";
 
 function useSeconds(running: boolean): number {
