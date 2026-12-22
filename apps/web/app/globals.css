@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --color-carbon: #2b2a8f;
+  --color-carbon-deep: #1e1d6b;
+  --color-ink: #1b1a4a;
+  --color-ink-soft: #5b5b84;
+  --color-slip: #ffc9d4;
+  --color-slip-line: #ee93a8;
+  --color-slip-pale: #ffe6eb;
+  --color-desk: #edf0f8;
+  --color-rule: #ccd2e6;
+  --color-answer: #0c7a45;
+  --color-answer-deep: #096338;
+  --color-urgent: #c4162f;
+  --font-sans: var(--font-anek), system-ui, sans-serif;
+  --text-display: clamp(2.6rem, 6.2vw, 5rem);
+  --text-display--line-height: 0.96;
+  --text-title: clamp(1.8rem, 3.4vw, 2.6rem);
+  --text-title--line-height: 1.04;
+}
+
+@layer base {
+  html { color: var(--color-ink); background: #fff; -webkit-font-smoothing: antialiased; }
+  body { font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.5; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-carbon); outline-offset: 3px; }
+  .on-carbon :focus-visible { outline-color: #fff; }
+  ::selection { background: var(--color-slip); color: var(--color-ink); }
+}
+
+@utility wide {
+  font-stretch: 118%;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+@utility field {
+  width: 100%;
+  border: 1.5px solid var(--color-rule);
+  border-radius: 6px;
+  background: #fff;
+  padding: 0.6rem 0.75rem;
+  color: var(--color-ink);
+  &:hover { border-color: var(--color-ink-soft); }
+  &:focus-visible { outline: 3px solid var(--color-carbon); outline-offset: 0; border-color: transparent; }
+  &::placeholder { color: var(--color-ink-soft); opacity: 1; }
+}
+
+/* A message slip being filled in: each line is written once, on arrival. */
+@keyframes write-in {
+  from { clip-path: inset(-10% 100% -10% 0); }
+  to { clip-path: inset(-10% 0 -10% 0); }
+}
+.write-in { animation: write-in 480ms cubic-bezier(0.3, 0, 0.2, 1) both; animation-delay: calc(var(--line, 0) * 170ms + 250ms); }
+
+@keyframes ring { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(-9deg); } 40%, 80% { transform: rotate(9deg); } }
+.ringing { animation: ring 700ms ease-in-out infinite; }
+
+@keyframes speaking { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+.speaking > span { animation: speaking 800ms ease-in-out infinite; animation-delay: calc(var(--bar) * -130ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  .write-in, .ringing, .speaking > span { animation: none; }
+}

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { BusinessProfile } from "./business.js";
-import { DecisionKind, RuleFiring } from "./call.js";
-import { LanguageCode } from "./languages.js";
+import { BusinessProfile } from "./business.ts";
+import { DecisionKind, RuleFiring } from "./call.ts";
+import { LanguageCode } from "./languages.ts";
 
 /**
  * Contract between the web app and the voice server.

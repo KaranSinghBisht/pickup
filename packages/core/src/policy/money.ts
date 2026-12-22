@@ -1,5 +1,5 @@
-import type { BusinessProfile } from "../business.js";
-import { normalise, wholeWords } from "./text.js";
+import type { BusinessProfile } from "../business.ts";
+import { normalise, wholeWords } from "./text.ts";
 
 const CURRENCY_WORDS =
   "rs\\.?|inr|rupees?|रुपये|रुपए|रुपयों|रुपया|रु\\.?|usd|dollars?|bucks|d[oó]lar(?:es)?|pesos?|euros?|quid";

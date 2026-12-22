@@ -1,5 +1,5 @@
-import type { EmergencyKind } from "./call.js";
-import type { LanguageCode } from "./languages.js";
+import type { EmergencyKind } from "./call.ts";
+import type { LanguageCode } from "./languages.ts";
 
 /**
  * Every line that plain code speaks. The model never writes these.

@@ -1,6 +1,6 @@
-import type { BusinessProfile } from "./business.js";
-import type { LanguageCode } from "./languages.js";
-import { PHRASES } from "./phrases.js";
+import type { BusinessProfile } from "./business.ts";
+import type { LanguageCode } from "./languages.ts";
+import { PHRASES } from "./phrases.ts";
 
 export interface SpokenLine {
   text: string;

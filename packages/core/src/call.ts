@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LanguageCode } from "./languages.js";
+import { LanguageCode } from "./languages.ts";
 
 export const EmergencyKind = z.enum(["gas", "fire", "injury", "electric", "flood"]);
 export type EmergencyKind = z.infer<typeof EmergencyKind>;
@@ -48,7 +48,8 @@ export const Lead = z.object({
 export type Lead = z.infer<typeof Lead>;
 
 export const Summary = z.object({
-  /** Both in the owner's language. */
+  /** Language the headline and text are written in: the owner's. */
+  lang: LanguageCode,
   headline: z.string(),
   text: z.string(),
   /** The job in the caller's language, for the callback. */

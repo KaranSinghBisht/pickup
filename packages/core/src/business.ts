@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LanguageCode } from "./languages.js";
+import { LanguageCode } from "./languages.ts";
 
 export const COUNTRIES = ["IN", "US", "GB", "MX", "ES", "OTHER"] as const;
 export const Country = z.enum(COUNTRIES);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { amountsIn, detectEmergency, isAbusive, priceProblem, promiseProblem, ReplyGate } from "../src/index.js";
-import { carpenter } from "./fixtures.js";
+import { amountsIn, detectEmergency, isAbusive, priceProblem, promiseProblem, ReplyGate } from "../src/index.ts";
+import { carpenter } from "./fixtures.ts";
 
 describe("prices", () => {
   it.each([

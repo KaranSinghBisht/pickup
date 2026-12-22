@@ -1,9 +1,9 @@
-import type { BusinessProfile } from "../business.js";
-import type { RuleFiring, RuleName } from "../call.js";
-import type { LanguageCode } from "../languages.js";
-import { PHRASES } from "../phrases.js";
-import { priceProblem } from "./money.js";
-import { promiseProblem } from "./promises.js";
+import type { BusinessProfile } from "../business.ts";
+import type { RuleFiring, RuleName } from "../call.ts";
+import type { LanguageCode } from "../languages.ts";
+import { PHRASES } from "../phrases.ts";
+import { priceProblem } from "./money.ts";
+import { promiseProblem } from "./promises.ts";
 
 export interface GateContext {
   profile: BusinessProfile;

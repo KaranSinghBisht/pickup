@@ -1,5 +1,5 @@
-import type { EmergencyKind } from "../call.js";
-import { normalise, wholeWords } from "./text.js";
+import type { EmergencyKind } from "../call.ts";
+import { normalise, wholeWords } from "./text.ts";
 
 const EMERGENCIES: [EmergencyKind, RegExp][] = [
   ["gas", wholeWords("gas leak(?:ing)?|leaking gas|gas is leaking|smell(?:s|ing)?(?: of| like)? gas|गैस (?:लीक|रिस|की बदबू|की गंध|की महक)[\\p{L}\\p{M}]*|(?:fuga|escape|olor) (?:de|a) gas|huele a gas")],

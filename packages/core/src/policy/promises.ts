@@ -1,4 +1,4 @@
-import { normalise, wholeWords } from "./text.js";
+import { normalise, wholeWords } from "./text.ts";
 
 const COMMITMENTS = [
   // English

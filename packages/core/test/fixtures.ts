@@ -1,4 +1,4 @@
-import { BusinessProfile } from "../src/index.js";
+import { BusinessProfile } from "../src/index.ts";
 
 export const carpenter = BusinessProfile.parse({
   name: "Sharma Furniture",

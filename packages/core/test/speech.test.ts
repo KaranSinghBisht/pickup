@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { openingLines, SentenceBuffer, toLanguageCode } from "../src/index.js";
-import { carpenter } from "./fixtures.js";
+import { openingLines, SentenceBuffer, toLanguageCode } from "../src/index.ts";
+import { carpenter } from "./fixtures.ts";
 
 function feed(text: string): string[] {
   const buffer = new SentenceBuffer();
