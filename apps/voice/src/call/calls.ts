@@ -7,6 +7,7 @@ import type { Admission, DailyLimits } from "../limits/daily.js";
 import type { Store } from "../store/store.js";
 import { CallbackFlow } from "./callback-flow.js";
 import { callbackOpening } from "./callback-lines.js";
+import { claimedBy } from "./decisions.js";
 import type { Wire } from "./messages.js";
 import { speakingMs } from "./playback.js";
 import { newCall, type NewCall } from "./record.js";
@@ -47,8 +48,8 @@ export class Calls {
     const { store, brain } = this.deps;
     const { wire, admission, parent = null, ...details } = input;
     const call = newCall({ ...details, parent, brain: brain.kind, now: this.now() });
+    if (parent) await store.updateCall(parent.id, claimedBy(call.id, call.channel));
     await store.saveCall(call);
-    if (parent) await this.markCalling(parent.id, call.id);
     const callback = parent ? this.callbackFor(input.business, parent, call) : null;
     const session = new CallSession(this.optionsFor(call, input.business, wire, admission, callback));
     this.live.add(session);
@@ -102,13 +103,6 @@ export class Calls {
       }
     });
     return { flow, opening };
-  }
-
-  private async markCalling(parentId: string, callbackCallId: string): Promise<void> {
-    await this.deps.store.updateCall(parentId, (parent) => ({
-      ...parent,
-      decision: parent.decision && { ...parent.decision, status: "calling", callbackCallId },
-    }));
   }
 
   private async writeUp(

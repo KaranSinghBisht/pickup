@@ -33,6 +33,15 @@ describe("phoning the customer back", () => {
     expect((await line.record()).transcript.every((turn) => turn.source === "fixed")).toBe(true);
   });
 
+  it("lets only one of two tabs phone back about the same call", async () => {
+    const store = new MemoryStore();
+    const parent = decided("accept", IN_TWO_DAYS);
+    await store.saveCall(parent);
+    const both = await Promise.allSettled([startLine({ store, start: { parent } }), startLine({ store, start: { parent } })]);
+    expect(both.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((await store.listCalls("asha")).filter((call) => call.kind === "callback")).toHaveLength(1);
+  });
+
   it("records a yes", async () => {
     const { line, decision } = await phoneBack("accept");
     await line.say("Yes, that works");

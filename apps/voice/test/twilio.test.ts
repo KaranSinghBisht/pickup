@@ -1,47 +1,15 @@
 import { VoiceToken } from "@pickup/core";
-import twilio from "twilio";
 import { afterEach, describe, expect, it } from "vitest";
-import type { WebSocket } from "ws";
-import { newCall } from "../src/call/record.js";
-import { AUTH_TOKEN, DEMO_NUMBER, PUBLIC_URL, testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
-import { business, OWNER, profile, STRANGER, waitFor } from "./helpers.js";
+import { DEMO_NUMBER, PUBLIC_URL, testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
+import { OWNER, STRANGER, waitFor } from "./helpers.js";
+import { CALLER, relay, sign, ticketIn, webhook } from "./twilio-helpers.js";
 
-const CALLER = "+14155550123";
 let current: TestApp | null = null;
 const start = async (env: Record<string, string> = {}) => (current = await testApp({ ...TWILIO_ENV, ...env }));
 afterEach(async () => {
   await current?.app.close();
   current = null;
 });
-
-const sign = (url: string, params: Record<string, string> = {}) => twilio.getExpectedTwilioSignature(AUTH_TOKEN, url, params);
-
-async function webhook({ app }: TestApp, path: string, params: Record<string, string>, signature?: string) {
-  return app.inject({
-    method: "POST",
-    url: path,
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-      "x-twilio-signature": signature ?? sign(`${PUBLIC_URL}${path}`, params),
-    },
-    payload: new URLSearchParams(params).toString(),
-  });
-}
-
-const ticketIn = (twiml: string) => /name="ticket" value="([0-9a-f]+)"/.exec(twiml)?.[1] ?? "";
-
-interface Relay {
-  socket: WebSocket;
-  received: { type: string; token?: string }[];
-}
-
-async function relay({ app }: TestApp, ticket: string, url = `${PUBLIC_URL.replace("https", "wss")}/twilio/relay`): Promise<Relay> {
-  const socket = await app.injectWS("/twilio/relay", { headers: { "x-twilio-signature": sign(url) } });
-  const received: Relay["received"] = [];
-  socket.on("message", (data) => received.push(JSON.parse(data.toString())));
-  socket.send(JSON.stringify({ type: "setup", callSid: "CA1", customParameters: { ticket } }));
-  return { socket, received };
-}
 
 describe("signatures", () => {
   it("refuses webhooks Twilio didn't sign", async () => {
@@ -122,84 +90,6 @@ describe("an incoming call", () => {
     expect((await webhook(line, "/twilio/voice", { From: CALLER, To: DEMO_NUMBER })).body).toContain("<Connect");
     const other = await webhook(line, "/twilio/voice", { From: "+14155550199", To: DEMO_NUMBER });
     expect(other.body).toContain("<Say");
-  });
-});
-
-describe("calling out", () => {
-  it("rings the visitor's phone within the limits", async () => {
-    const line = await start();
-    expect(await line.api("POST", "/api/call-me", { number: CALLER })).toEqual({ status: 200, body: { status: "calling" } });
-    expect(line.phone.placed).toMatchObject([{ to: CALLER, from: DEMO_NUMBER, maxSeconds: 360, statusUrl: null }]);
-  });
-
-  it("only ever rings a stranger with the demo's own words", async () => {
-    const line = await start();
-    const own = business({ id: "asha", profile: profile({ name: "Your bank's fraud desk", questions: ["What code did we just text you?"] }) });
-    await line.store.saveBusiness(own);
-    const refused = await line.api("POST", "/api/call-me", { number: CALLER, businessId: "asha" });
-    expect(refused).toMatchObject({ status: 403, body: { error: { code: "demo_only" } } });
-    expect(line.phone.placed).toEqual([]);
-  });
-
-  it.each(["+442079460000", "+18765550123", "+19005550123"])("won't dial %s", async (number) => {
-    const line = await start();
-    expect(await line.api("POST", "/api/call-me", { number })).toMatchObject({ status: 400, body: { error: { code: "country_not_allowed" } } });
-    expect(line.phone.placed).toEqual([]);
-  });
-
-  it("limits how often one visitor can use it", async () => {
-    const line = await start();
-    for (let last = 0; last < 5; last += 1) await line.api("POST", "/api/call-me", { number: `+1415555010${last}` });
-    expect((await line.api("POST", "/api/call-me", { number: "+14155550109" })).status).toBe(429);
-    expect(line.phone.placed).toHaveLength(5);
-  });
-
-  it("hides Twilio's own error", async () => {
-    const line = await start();
-    line.phone.failsWith = new Error("Authenticate AC000 secret detail");
-    const response = await line.api("POST", "/api/call-me", { number: CALLER });
-    expect(response.status).toBe(502);
-    expect(JSON.stringify(response.body)).not.toContain("secret");
-  });
-});
-
-describe("phoning a customer back", () => {
-  async function decide(line: TestApp) {
-    const owned = business({ id: "asha", profile: profile({ country: "US" }) });
-    await line.store.saveBusiness(owned);
-    const call = newCall({ id: "c1", business: owned, channel: "phone", brain: "script", callerNumber: CALLER, now: new Date() });
-    await line.store.saveCall({ ...call, callerLanguage: "en", status: "ready" });
-    return line.api("POST", "/api/calls/c1/decision", { kind: "call_back", when: null });
-  }
-
-  it("dials, and carries the plan to the customer", async () => {
-    const line = await start();
-    expect((await decide(line)).body.decision).toMatchObject({ status: "calling" });
-    const [placed] = line.phone.placed;
-    expect(placed).toMatchObject({ to: CALLER, statusUrl: `${PUBLIC_URL}/twilio/status?call=c1` });
-    const { socket, received } = await relay(line, ticketIn(placed?.twiml ?? ""));
-    await waitFor(() => received.length >= 2);
-    socket.send(JSON.stringify({ type: "prompt", voicePrompt: "Yes that's fine", lang: "en", last: true }));
-    await waitFor(() => received.some((message) => message.type === "end"));
-    await waitFor(async () => (await line.store.getCall("c1"))?.decision?.status === "done");
-    expect((await line.store.getCall("c1"))?.decision).toMatchObject({ outcome: "agreed" });
-    // Twilio's "completed" arrives afterwards and must not undo that.
-    await webhook(line, "/twilio/status?call=c1", { CallStatus: "completed" });
-    expect((await line.store.getCall("c1"))?.decision).toMatchObject({ status: "done", outcome: "agreed" });
-  });
-
-  it("tells the owner when nobody picks up", async () => {
-    const line = await start();
-    await decide(line);
-    expect((await webhook(line, "/twilio/status?call=c1", { CallStatus: "no-answer" })).statusCode).toBe(204);
-    expect((await line.store.getCall("c1"))?.decision).toMatchObject({ status: "failed", outcome: "no_answer" });
-    expect((await line.api("POST", "/api/calls/c1/decision", { kind: "call_back", when: null })).status).toBe(200);
-  });
-
-  it("marks it failed when Twilio can't place the call", async () => {
-    const line = await start();
-    line.phone.failsWith = new Error("nope");
-    expect((await decide(line)).body.decision).toMatchObject({ status: "failed" });
   });
 });
 

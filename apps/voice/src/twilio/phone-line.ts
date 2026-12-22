@@ -1,5 +1,5 @@
 import type { Business, VoiceToken } from "@pickup/core";
-import { setDecisionStatus, type CallBack, type DecidedCall } from "../call/decisions.js";
+import type { CallBack, DecidedCall } from "../call/decisions.js";
 import type { TwilioConfig } from "../config.js";
 import { AppError, phoneNotConnected } from "../errors.js";
 import type { Admission, DailyLimits } from "../limits/daily.js";
@@ -63,8 +63,7 @@ export class PhoneLine {
     const number = call.callerNumber;
     if (!number) throw new Error("This call has no number to phone back");
     requireDiallable(number, this.deps.prefixes);
-    const admission = await this.deps.limits.admitCall(null);
-    await setDecisionStatus(this.deps.store, call.id, "calling");
+    const admission = await this.deps.limits.admitCall(number);
     await this.dial(
       business,
       { channel: "phone", callerNumber: number, visitorId: call.visitorId, parentId: call.id, admission },
