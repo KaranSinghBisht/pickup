@@ -16,18 +16,21 @@ const COMMITMENTS = [
   wholeWords(`(?:is|are|\\p{L}+'(?:s|re)) (?:coming|arriving|heading over|stopping by)(?: [\\p{L}']+){0,3} (?:${DAY}|(?:at|around|by) \\d+)|on (?:his|her|their|my|our|the) way`),
   wholeWords(`(?:appointment|visit|booking|slot) is (?:at|on|set|${DAY})`),
   wholeWords("(?:will|\\p{L}+'ll) (?:be (?:fixed|done|repaired|finished|sorted)|get (?:it|this|that) (?:fixed|done|repaired|finished|sorted)|(?:swing|stop|drop) by|get (?:there|to you))"),
+  wholeWords(`(?:${DAY})(?: (?:morning|afternoon|evening|night))? (?:works|is (?:fine|good|perfect|great)|suits)`),
   // Hindi
   wholeWords("(?:कन्फर्म|कन्फ़र्म|पक्का|पक्की|बुक|तय)\\s+(?:हो (?:गई|गया|चुकी|चुका)|है|कर (?:दी|दिया))"),
   wholeWords("(?:आ|पहुँच|पहुंच) जाएं?ग[ेीा]|(?:आएंगे|आएँगे|आएगा|आएगी|पहुंचेंगे|पहुँचेंगे)|गारंटी"),
   wholeWords(`(?:आ|पहुँच|पहुंच) ${HINDI_WILL_GO}|आ(?:ऊँगा|ऊंगा|ऊँगी|ऊंगी)`),
   wholeWords(`(?:${DIN})(?!\\s+से)(?:\\s+${HINDI_WORD}){0,4}\\s+(?:(?:आ|पहुँच|पहुंच) रह[ेाी] हैं?|मिलते हैं)`),
   wholeWords(`(?:बुकिंग|अपॉइंटमेंट)(?:\\s+${HINDI_WORD}){0,3}\\s+(?:कर (?:दी|दिया)|हो (?:गई|गया)|है)`),
+  wholeWords("(?:आज|कल|परसों) ठीक (?:है|रहेगा)"),
   // Spanish
   wholeWords("(?:está|queda|quedó|ha sido|tiene)\\s+(?:\\p{L}+\\s+)?(?:confirmad[oa]|reservad[oa]|agendad[oa]|programad[oa])"),
   wholeWords("(?:llegará|irá|pasará|estará allí|estará ahí|va a (?:llegar|ir|pasar))|garantiz\\p{L}+|(?:le|se lo) prometo"),
   wholeWords("(?:le|te|lo|la|los) (?:agend|reserv|program|confirm|apunt)(?:é|o|amos)|(?:he|hemos) (?:agendado|reservado|programado|confirmado)"),
   wholeWords("(?:llegarán|irán|vendrá|vendrán|iremos|llegaremos|iré|llegaré)|nos vemos|(?:va|van|voy|vamos) en camino|estar(?:á|án|é|emos) (?:allí|allá|ahí|en su \\p{L}+)"),
   wholeWords(`(?:cita|visita) (?:es|será|queda) (?:${DIA})`),
+  wholeWords("(?:hoy|mañana|el (?:lunes|martes|miércoles|jueves|viernes|sábado|domingo)) (?:funciona|(?:me|nos) (?:viene|queda) bien|está (?:bien|perfecto))"),
 ];
 
 /** Words that make a commitment conditional or deny it, which is fine to say. */

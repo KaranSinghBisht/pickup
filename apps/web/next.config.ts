@@ -1,5 +1,9 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { loadSharedEnv } from "./lib/shared-env";
+
+const REPO_ROOT = path.join(import.meta.dirname, "../..");
+loadSharedEnv(path.join(REPO_ROOT, ".env"));
 
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -10,7 +14,7 @@ const SECURITY_HEADERS = [
 
 const config: NextConfig = {
   transpilePackages: ["@pickup/core"],
-  turbopack: { root: path.join(import.meta.dirname, "../..") },
+  turbopack: { root: REPO_ROOT },
   poweredByHeader: false,
   headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
 };

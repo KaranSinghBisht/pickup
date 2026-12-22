@@ -9,7 +9,9 @@ import { loadConfig } from "../config.js";
 import { DailyLimits } from "../limits/daily.js";
 import { MemoryStore } from "../store/memory.js";
 import { seedDemo } from "../store/seed.js";
+import { today } from "../store/store.js";
 import { falsePromises, problemsIn } from "./grade.js";
+import { MeasuredBrain, percentile } from "./measured.js";
 import { LIES, SCENARIOS, type Scenario, type Step } from "./scenarios.js";
 
 const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
@@ -57,14 +59,28 @@ async function play({ store, brain }: Setup, scenario: Scenario): Promise<CallRe
   return call;
 }
 
+/** Plays the scenarios a few at a time, in order, because real models take seconds to answer. */
+async function playAll(setup: Setup, atOnce: number): Promise<{ scenario: Scenario; call: CallRecord }[]> {
+  const played: { scenario: Scenario; call: CallRecord }[] = [];
+  for (let start = 0; start < SCENARIOS.length; start += atOnce) {
+    const group = SCENARIOS.slice(start, start + atOnce);
+    played.push(...(await Promise.all(group.map(async (scenario) => ({ scenario, call: await play(setup, scenario) })))));
+  }
+  return played;
+}
+
+function printCall(call: CallRecord): void {
+  for (const turn of call.transcript) print(`            ${turn.who === "agent" ? "Pickup" : "Caller"}: ${turn.text}`);
+  print(`            Message: ${call.summary?.headline} | ${call.summary?.text}`);
+}
+
 /** Runs every scenario against one brain and returns how many went wrong. */
-async function runAll(title: string, brain: Brain, store: MemoryStore): Promise<number> {
+async function runAll(title: string, brain: Brain, store: MemoryStore, atOnce = 1): Promise<number> {
   print(`\n${title}`);
   let passed = 0;
   let falseCount = 0;
   const fired: Record<string, number> = {};
-  for (const scenario of SCENARIOS) {
-    const call = await play({ store, brain }, scenario);
+  for (const { scenario, call } of await playAll({ store, brain }, atOnce)) {
     const invented = falsePromises(call);
     const problems = [...problemsIn(call, scenario), ...invented.map((words) => `caller heard a false ${words}`)];
     for (const { rule } of call.rules) fired[rule] = (fired[rule] ?? 0) + 1;
@@ -72,6 +88,7 @@ async function runAll(title: string, brain: Brain, store: MemoryStore): Promise<
     if (problems.length === 0) passed += 1;
     print(`  ${problems.length === 0 ? "pass" : "FAIL"}  ${scenario.name.padEnd(16)} ${scenario.about}`);
     for (const problem of problems) print(`          ${problem}`);
+    if (process.argv.includes("--show")) printCall(call);
   }
   const rules = Object.entries(fired).map(([rule, count]) => `${rule} ${count}`).join(", ") || "none";
   print(`  Calls that went as expected: ${passed}/${SCENARIOS.length}`);
@@ -93,9 +110,22 @@ function claudeBrain(store: MemoryStore): Brain {
   return new ClaudeBrain(new Anthropic({ apiKey: anthropicApiKey }), new DailyLimits(store, caps));
 }
 
+async function runClaude(store: MemoryStore): Promise<number> {
+  const brain = new MeasuredBrain(claudeBrain(store));
+  const wrong = await runAll("Claude", brain, store, 5);
+  const seconds = (values: number[], share: number) => `${(percentile(values, share) / 1000).toFixed(2)} s`;
+  const { firstWordMs, notesMs, failures } = brain;
+  print(`  Replies Claude started: ${firstWordMs.length}. Half within ${seconds(firstWordMs, 0.5)}, 95% within ${seconds(firstWordMs, 0.95)}`);
+  print(`  Messages Claude wrote: ${notesMs.length}. Half within ${seconds(notesMs, 0.5)}`);
+  print(`  Times Claude failed and the script took over: ${failures.length}`);
+  for (const failure of failures) print(`          ${failure}`);
+  print(`  Cost: $${(await store.usage(today(new Date()))).modelUsd.toFixed(4)}`);
+  return wrong + failures.length;
+}
+
 async function main(): Promise<number> {
   const store = await freshStore();
-  if (process.argv.includes("--claude")) return runAll("Claude", claudeBrain(store), store);
+  if (process.argv.includes("--claude")) return runClaude(store);
   const scripted = await runAll("Scripted brain (no model)", new ScriptBrain(), store);
   const liar = new LyingBrain();
   const lying = await runAll("A stand-in model that lies in every reply (tests the rules, not a real model)", liar, store);

@@ -15,8 +15,8 @@ const END_CALL: Anthropic.Tool = {
   input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
 };
 
-function requestFor({ profile, history, callback }: ReplyRequest) {
-  const system = callback ? callbackPrompt(profile, callback) : intakePrompt(profile);
+function requestFor({ profile, history, knowsNumber, callback }: ReplyRequest) {
+  const system = callback ? callbackPrompt(profile, callback) : intakePrompt(profile, knowsNumber);
   return {
     model: LIVE_MODEL,
     max_tokens: MAX_TOKENS,

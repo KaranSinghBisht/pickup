@@ -31,9 +31,9 @@ const SYSTEM = `You set up a phone receptionist for a small business from the ow
 
 - name: the business name they gave. If they gave none, make a plain one from the area and trade.
 - ownerName: the owner's first name. If they gave none, use "the office" in their language.
-- services: only what they said they do, named in their own words. Set a price only when they stated it; otherwise null. If they gave a price without saying what it's for, name it "Service" in their language and add an assumption. priceNote says how it's charged, such as "per visit", or is empty.
+- services: only what they said they do, named in their own words. Set a price only when they stated it; otherwise null. A price "a visit" or "per visit" is for a home visit, so name it that in their language. If they gave a price without saying what it's for, name it "Service" in their language and add an assumption. priceNote says how it's charged, such as "per visit", or is empty.
 - hours: opening hours and days off, only as they said them, or empty.
-- questions: three to five short things worth asking every caller for this trade, most important first.
+- questions: three to five short things worth asking every caller for this trade, most important first. Don't ask for a phone number, because it shows on the line, or a street address, because the area is enough.
 - notes: other facts they stated that callers may ask about. Nothing you inferred, and nothing already in another field.
 - languages: the languages callers in that area are likely to speak, from the ones allowed, with the owner's own language first.
 - assumptions: one short sentence for each thing you filled in that they didn't say, telling them what to check.`;

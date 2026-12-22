@@ -69,7 +69,7 @@ export const turn = (who: Turn["who"], text: string, lang: Turn["lang"] = "en"):
 });
 
 export const ask = (history: Turn[], change: Partial<ReplyRequest> = {}): ReplyRequest => ({
-  profile: profile(), history, lang: "en", channel: "phone", callback: null, signal: new AbortController().signal, ...change,
+  profile: profile(), history, lang: "en", channel: "phone", knowsNumber: true, callback: null, signal: new AbortController().signal, ...change,
 });
 
 export async function collect(events: AsyncIterable<ReplyEvent>): Promise<ReplyEvent[]> {

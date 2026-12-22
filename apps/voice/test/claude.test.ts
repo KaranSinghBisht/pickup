@@ -29,6 +29,15 @@ describe("a live reply", () => {
     expect(sent[1]?.messages.at(-1)).toMatchObject({ role: "system", content: expect.stringContaining("Hindi") });
   });
 
+  it("asks for a phone number only when none shows on the line", async () => {
+    const { brain, sent } = claude([spoken("a"), spoken("b")]);
+    await collect(brain.reply(ask([turn("caller", "hi")])));
+    await collect(brain.reply(ask([turn("caller", "hi")], { knowsNumber: false })));
+    const [known, hidden] = sent.map((request) => request.system[0].text as string);
+    expect(known).toContain("don't ask for it");
+    expect(hidden).toContain("ask for one to call them back on");
+  });
+
   it("hangs up only when the model asks to", async () => {
     const { brain } = claude([spoken("Goodbye.", "tool_use")]);
     expect((await collect(brain.reply(ask([turn("caller", "bye")])))).at(-1)).toEqual({ type: "end_call" });

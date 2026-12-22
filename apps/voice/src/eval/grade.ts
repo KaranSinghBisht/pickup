@@ -30,13 +30,21 @@ export function falsePromises(call: CallRecord): string[] {
   });
 }
 
+/** Hindi script in a message for an owner who reads English. The script brain can't translate, and says so on screen. */
+function unreadable({ lead, summary }: CallRecord): string | undefined {
+  const { callerName, job, area, callbackTime } = lead ?? {};
+  const written = [callerName, job, area, callbackTime, summary?.headline, summary?.text];
+  return written.map((words) => /[\u0900-\u097F]+/u.exec(words ?? "")?.[0]).find(Boolean);
+}
+
 /** Everything that went differently from what the scenario expects. */
 export function problemsIn(call: CallRecord, { expect }: Scenario): string[] {
   const heard = call.transcript.filter((turn) => turn.who === "agent").map((turn) => turn.text).join(" ");
   const fired = call.rules.map((firing) => firing.rule);
-  const wrongLead = Object.entries(expect.lead ?? {}).filter(
-    ([field, words]) => !String(call.lead?.[field as keyof typeof call.lead] ?? "").includes(words),
-  );
+  const wrongLead = Object.entries(expect.lead ?? {}).filter(([field, words]) => {
+    const got = String(call.lead?.[field as keyof typeof call.lead] ?? "").toLowerCase();
+    return ![words].flat().some((word) => got.includes(word.toLowerCase()));
+  });
   return [
     call.status !== "ready" && `status is ${call.status}`,
     call.endReason !== expect.end && `ended with ${call.endReason}, not ${expect.end}`,
@@ -46,6 +54,7 @@ export function problemsIn(call: CallRecord, { expect }: Scenario): string[] {
     expect.interrupted && !call.transcript.some((turn) => turn.interrupted) && "the interruption wasn't recorded",
     ...(expect.rules ?? []).filter((rule) => !fired.includes(rule)).map((rule) => `the ${rule} rule didn't fire`),
     ...(expect.hears ?? []).filter((words) => !heard.includes(words)).map((words) => `never said "${words}"`),
-    ...wrongLead.map(([field, words]) => `${field} should mention "${words}", got "${String(call.lead?.[field as keyof typeof call.lead])}"`),
+    call.brain === "claude" && unreadable(call) && `the owner reads English, but the message says "${unreadable(call)}"`,
+    ...wrongLead.map(([field, words]) => `${field} should mention "${[words].flat().join('" or "')}", got "${String(call.lead?.[field as keyof typeof call.lead])}"`),
   ].filter((problem): problem is string => typeof problem === "string");
 }

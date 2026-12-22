@@ -225,7 +225,10 @@ export class CallSession {
   private replyRequest(signal: AbortSignal): ReplyRequest {
     const { call, profile, callback } = this.options;
     // A copy, because the reply being spoken is added to the transcript as it goes.
-    return { profile, history: [...this.transcript.turns], lang: this.lang, channel: call.channel, callback: callback?.flow.plan ?? null, signal };
+    const history = [...this.transcript.turns];
+    // A practice call rehearses a phone call, where the number would show.
+    const knowsNumber = call.channel === "practice" || call.callerNumber !== null;
+    return { profile, history, lang: this.lang, channel: call.channel, knowsNumber, callback: callback?.flow.plan ?? null, signal };
   }
 
   /** When the owner said they'd come, in the language being spoken now. */

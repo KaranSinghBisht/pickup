@@ -27,6 +27,8 @@ export interface ReplyRequest {
   history: readonly Turn[];
   lang: LanguageCode;
   channel: CallRecord["channel"];
+  /** False when the caller hides their number or calls from a browser, so we have to ask for one. */
+  knowsNumber: boolean;
   callback: CallbackPlan | null;
   signal: AbortSignal;
 }
