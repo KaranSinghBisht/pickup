@@ -36,3 +36,4 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6) | A limit on requests and open lines for each address, and the files and steps for hosting on Fly.io and Vercel (not deployed) |
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Unfinished requests are dropped, so they can't keep phone calls out. Two gaps in the limit for each address closed |
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | A visitor's connection closes once it's answered, and Twilio's share per address is halved, so one visitor can't keep phone calls out |
+| Wed Dec 23 | Claude Code (Opus 5.6) | Small leaks are no longer marked urgent for the owner; burst pipes still are. Measured with real Claude |

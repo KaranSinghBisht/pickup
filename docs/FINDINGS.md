@@ -55,6 +55,22 @@ answer. Twilio won't let a number call itself (error 21216), so the first real c
 Tested in Chrome with a pretend microphone and a pretend Deepgram. Still to check with a real key: how it sounds, how
 long the first sound takes, whether it hears its own voice through speakers, and mixed Hindi and English.
 
+## The urgent mark on a message (Wed Dec 23, real Claude, no phone)
+
+One test call marked a kitchen leak wanted "today if possible" as an emergency. Claude had been told "emergency for danger
+or damage happening now", and a leak fits that. The new wording is in `apps/voice/src/brain/claude/notes.ts`. Each call was
+written up 8 times with each wording:
+
+| The caller | Right answer | Old wording | New wording |
+|---|---|---|---|
+| Kitchen sink is leaking, today if possible | soon | 7 of 8 | 8 of 8 |
+| Water leaking under the sink, today if you can | soon | 0 of 8 | 8 of 8 |
+| The same in Spanish | soon | 0 of 8 | 8 of 8 |
+| Burst pipe, water going everywhere, today if possible | emergency | 8 of 8 | 8 of 8 |
+
+A wider set of 12 calls in English, Spanish and Hindi, from burst pipes to "no rush", were right 36 times out of 36. We wrote
+all of these ourselves.
+
 ## Still to measure on real calls
 
 - How Hindi and Spanish sound, and how well mixed Hindi and English is transcribed.
