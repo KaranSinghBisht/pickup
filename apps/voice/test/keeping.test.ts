@@ -116,6 +116,16 @@ describe("the most calls we keep", () => {
     expect(left).toEqual(["customer", "endless 4", "endless 5", "endless 6", "endless 7", "endless 8"]);
   });
 
+  it("takes from whoever fills the most space, not from an owner with many short calls", async () => {
+    const store = new MemoryStore({ bytes: 50_000 });
+    const endless = [{ id: "1", who: "caller", text: "x".repeat(15_000), lang: "en", at: "" }] as unknown as CallRecord["transcript"];
+    const short = [1, 2, 3, 4, 5, 6].map((index) => `short ${index}`);
+    for (const [index, id] of short.entries()) await store.saveCall(called(id, "a", 20 - index));
+    for (const index of [1, 2, 3, 4, 5]) await store.saveCall(called(`endless ${index}`, "b", 1 - index / 10, { transcript: endless }));
+    expect(await callsLeft(store, short)).toEqual(short);
+    expect(await callsLeft(store, ["endless 1", "endless 5"])).toEqual(["endless 5"]);
+  });
+
   it("lists them without the conversation, which only the call's own page needs", async () => {
     const store = new MemoryStore();
     const transcript = [{ id: "1", who: "caller", text: "Hello", lang: "en", at: "" }] as unknown as CallRecord["transcript"];

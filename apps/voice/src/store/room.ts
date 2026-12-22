@@ -25,12 +25,17 @@ export function dropUntouched(data: Snapshot, since: Date): number {
 /** Whose call it is: each visitor to the shared demo, or each business. */
 const holderOf = ({ businessId, visitorId }: CallRecord) => (businessId === DEMO_BUSINESS_ID ? `visitor ${visitorId}` : businessId);
 
-/** The oldest call of whoever has the most, so a flood pushes out its own calls and not other people's. */
-function nextToDrop(calls: CallRecord[]): CallRecord | undefined {
-  const held = new Map<string, CallRecord[]>();
-  for (const call of calls) held.set(holderOf(call), [...(held.get(holderOf(call)) ?? []), call]);
-  const [most = []] = [...held.values()].sort((a, b) => b.length - a.length);
-  return most.sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0];
+/** The oldest call of whoever has the most of what's running out, so a flood pushes out its own calls and not other people's. */
+function nextToDrop(calls: CallRecord[], weigh: (call: CallRecord) => number): CallRecord | undefined {
+  const held = new Map<string, { calls: CallRecord[]; weight: number }>();
+  for (const call of calls) {
+    const holder = held.get(holderOf(call)) ?? { calls: [], weight: 0 };
+    holder.calls.push(call);
+    holder.weight += weigh(call);
+    held.set(holderOf(call), holder);
+  }
+  const [most] = [...held.values()].sort((a, b) => b.weight - a.weight);
+  return most?.calls.sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0];
 }
 
 /**
@@ -56,7 +61,8 @@ export function makeRoomForCall(data: Snapshot, most: MostCalls): void {
   let bytes = [...sizes.values()].reduce((total, size) => total + size, 0);
   while (Object.keys(data.calls).length >= most.number || bytes >= most.bytes) {
     const finished = Object.values(data.calls).filter((call) => !isUnfinished(call));
-    const dropped = nextToDrop(droppable(finished));
+    const isTooBig = bytes >= most.bytes;
+    const dropped = nextToDrop(droppable(finished), ({ id }) => (isTooBig ? (sizes.get(id) ?? 0) : 1));
     if (!dropped) return;
     bytes -= sizes.get(dropped.id) ?? 0;
     delete data.calls[dropped.id];
