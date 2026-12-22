@@ -1,12 +1,13 @@
-import type { Business, VoiceToken } from "@pickup/core";
+import type { Business, CallbackOutcome, VoiceToken } from "@pickup/core";
 import type { CallBack, DecidedCall } from "../call/decisions.js";
+import type { Log } from "../call/session.js";
 import type { TwilioConfig } from "../config.js";
-import { AppError, phoneNotConnected } from "../errors.js";
+import { AppError, describeError, phoneNotConnected } from "../errors.js";
 import type { Admission, DailyLimits } from "../limits/daily.js";
 import { OneTimeTokens } from "../limits/one-time.js";
 import type { Store } from "../store/store.js";
 import { requireDiallable } from "./dialling.js";
-import { browserToken, type Phone } from "./phone.js";
+import { browserToken, longestWaitMs, type Phone } from "./phone.js";
 import { busyTwiml, hangupTwiml, relayTwiml } from "./twiml.js";
 
 /** Everything the relay socket needs to know about the call it carries. */
@@ -27,6 +28,7 @@ export interface PhoneLineDeps {
   phone: Phone;
   store: Store;
   limits: DailyLimits;
+  log: Log;
 }
 
 const TICKET_MS = 3 * 60 * 1000;
@@ -110,14 +112,24 @@ export class PhoneLine {
     const call = this.placed.peek(placedId);
     if (!call) return hangupTwiml();
     if (!MACHINE.test(answeredBy)) return this.twimlFor(call.business, call.ticketId);
-    if (call.parentId) await this.markUnanswered(call.parentId);
+    if (call.parentId) await this.markFailed(call.parentId, "no_answer");
     return hangupTwiml();
   }
 
   /** Twilio says a call we placed is over, answered or not. */
   async ended(placedId: string, seconds: number): Promise<void> {
     const call = await this.release(placedId, seconds);
-    if (call?.parentId) await this.markUnanswered(call.parentId);
+    if (call?.parentId) await this.markFailed(call.parentId, "no_answer");
+  }
+
+  /** If Twilio's report never comes, stop saying the customer is being called, so the owner can try again. */
+  private giveUpLater(placedId: string, parentId: string, maxSeconds: number): void {
+    const giveUp = async () => {
+      if (await this.release(placedId, 0)) await this.markFailed(parentId, null);
+    };
+    const onError = (error: unknown) =>
+      this.deps.log.error({ callId: parentId, problem: describeError(error) }, "Giving up on a call back failed");
+    setTimeout(() => void giveUp().catch(onError), longestWaitMs(maxSeconds)).unref();
   }
 
   /** Gives back the minutes a call held, and cancels its ticket if nobody used it. */
@@ -129,12 +141,12 @@ export class PhoneLine {
     return call;
   }
 
-  private async markUnanswered(parentId: string): Promise<void> {
+  private async markFailed(parentId: string, outcome: CallbackOutcome | null): Promise<void> {
     await this.deps.store.updateCall(parentId, (call) => {
       const { decision } = call;
       // Once the customer has picked up, the call itself reports how it went.
       if (decision?.status !== "calling" || decision.callbackCallId) return call;
-      return { ...call, decision: { ...decision, status: "failed", outcome: "no_answer" } };
+      return { ...call, decision: { ...decision, status: "failed", outcome } };
     });
   }
 
@@ -170,6 +182,7 @@ export class PhoneLine {
         maxSeconds: admission.seconds,
         statusUrl: `${publicUrl}/twilio/status?call=${placedId}`,
       });
+      if (parentId) this.giveUpLater(placedId, parentId, admission.seconds);
     } catch (error) {
       // Twilio may have placed it and answered us too late. Without its ticket, that call hangs up.
       await this.release(placedId, 0);

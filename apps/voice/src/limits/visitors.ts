@@ -34,7 +34,7 @@ export class VisitorLimits {
     this.require(ipOk && this.phone.take(visitor.ownerId));
   }
 
-  /** Creating or changing a business. Every save writes to disk, and a visitor can become a new one for free. */
+  /** Creating or changing a business, or deciding on a practice call. Every save writes to disk, and a visitor can become a new one for free. */
   takeSave({ ownerId, ip }: Visitor) {
     const isAllowed = this.saves.take(ownerId) && (ip === null || this.savesPerIp.take(ip)) && this.savesOverall.take("everyone");
     this.require(isAllowed, "changes");

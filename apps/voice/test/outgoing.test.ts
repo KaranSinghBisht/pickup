@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { newCall } from "../src/call/record.js";
 import type { OutgoingCall } from "../src/twilio/phone.js";
 import { today } from "../src/store/store.js";
@@ -18,6 +18,7 @@ async function answer(line: TestApp, placed: OutgoingCall | undefined): Promise<
 }
 const start = async (env: Record<string, string> = {}) => (current = await testApp({ ...TWILIO_ENV, ...env }));
 afterEach(async () => {
+  vi.useRealTimers();
   await current?.app.close();
   current = null;
 });
@@ -164,6 +165,43 @@ describe("phoning a customer back", () => {
     expect((await over(line, line.phone.placed[0], { CallStatus: "no-answer", CallDuration: "0" })).statusCode).toBe(204);
     expect((await line.store.getCall("c1"))?.decision).toMatchObject({ status: "failed", outcome: "no_answer" });
     expect((await line.api("POST", "/api/calls/c1/decision", { kind: "call_back", when: null })).status).toBe(200);
+  });
+
+  describe("when Twilio never says how it went", () => {
+    const status = async (line: TestApp) => (await line.store.getCall("c1"))?.decision;
+    const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * 60_000);
+
+    it("gives up after the longest possible call, and lets the owner try again", async () => {
+      const line = await start();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      await decide(line);
+      await minutes(6);
+      expect(await status(line)).toMatchObject({ status: "calling" });
+      await minutes(4);
+      expect(await status(line)).toMatchObject({ status: "failed", outcome: null });
+      expect((await decideAgain(line)).status).toBe(200);
+      expect(line.phone.placed).toHaveLength(2);
+    });
+
+    it("leaves the answer to the call itself once the customer has picked up", async () => {
+      const line = await start();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      await decide(line);
+      await line.store.updateCall("c1", (call) => ({ ...call, decision: call.decision && { ...call.decision, callbackCallId: "c2" } }));
+      await minutes(10);
+      expect(await status(line)).toMatchObject({ status: "calling", callbackCallId: "c2" });
+    });
+
+    it("doesn't touch a newer try", async () => {
+      const line = await start();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      await decide(line);
+      await over(line, line.phone.placed[0], { CallStatus: "no-answer" });
+      await minutes(6);
+      await decideAgain(line);
+      await minutes(4);
+      expect(await status(line)).toMatchObject({ status: "calling" });
+    });
   });
 
   it("dials once when the decision arrives twice at the same moment", async () => {

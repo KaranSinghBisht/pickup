@@ -130,6 +130,14 @@ describe("the contract", () => {
 describe("the owner's decision", () => {
   const decline = { kind: "decline", when: null };
 
+  it("is limited to 40 an hour on practice calls, which no phone limit covers", async () => {
+    const line = await start();
+    const id = await savedCall(line, "demo", OWNER);
+    const decide = async () => (await line.api("POST", `/api/calls/${id}/decision`, decline)).status;
+    for (let count = 0; count < 40; count += 1) expect(await decide()).toBe(200);
+    expect(await decide()).toBe(429);
+  });
+
   it("waits to be rehearsed when no phone is connected", async () => {
     const line = await start();
     const id = await savedCall(line, "demo", OWNER);

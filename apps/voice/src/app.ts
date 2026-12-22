@@ -4,6 +4,7 @@ import type { Health } from "@pickup/core";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import type { Brain } from "./brain/brain.js";
 import { Calls } from "./call/calls.js";
+import type { Log } from "./call/session.js";
 import type { Config } from "./config.js";
 import { requireToken } from "./http/auth.js";
 import { addErrorHandling } from "./http/errors.js";
@@ -36,9 +37,9 @@ export interface AppDeps {
   now?: () => Date;
 }
 
-function phoneLine({ config, store, limits, phone }: AppDeps): PhoneLine | null {
+function phoneLine({ config, store, limits, phone }: AppDeps, log: Log): PhoneLine | null {
   const { twilio, publicUrl, callMePrefixes: prefixes } = config;
-  return twilio && publicUrl && phone ? new PhoneLine({ twilio, publicUrl, prefixes, phone, store, limits }) : null;
+  return twilio && publicUrl && phone ? new PhoneLine({ twilio, publicUrl, prefixes, phone, store, limits, log }) : null;
 }
 
 function addHealth(app: FastifyInstance, { brain, line, config }: Services): void {
@@ -55,7 +56,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { config, store, brain, backup, limits, logger = false, speakingMs, now = () => new Date() } = deps;
   const app = Fastify({ logger, bodyLimit: BODY_LIMIT });
   const calls = new Calls({ config, store, brain, backup, limits, log: app.log, speakingMs, now });
-  const line = phoneLine(deps);
+  const line = phoneLine(deps, app.log);
   const practice = new OneTimeTokens<PracticeTicket>(PRACTICE_TOKEN_MS);
   const practising = new PracticePlaces();
   const services: Services = { config, store, brain, backup, calls, visitors: new VisitorLimits(), practice, practising, line, now };

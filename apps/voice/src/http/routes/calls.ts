@@ -14,10 +14,11 @@ export function addCallRoutes(app: FastifyInstance, services: Services): void {
   app.get<ById>("/api/calls/:id", async (request) => (await openCall(store, request.params.id, visitorOf(request).ownerId)).call);
 
   app.post<ById>("/api/calls/:id/decision", async (request) => {
-    const visitor = visitorOf(request);
+    const visitor = countedVisitor(request, config);
     const choice = DecisionRequest.parse(request.body);
     const { business, call } = await openCall(store, request.params.id, visitor.ownerId);
-    if (line && call.channel === "phone") visitors.takePhone(countedVisitor(request, config));
+    if (line && call.channel === "phone") visitors.takePhone(visitor);
+    else visitors.takeSave(visitor);
     return decide({ store, callBack: line?.callBack ?? null, log: request.log, now }, business, call.id, choice);
   });
 
