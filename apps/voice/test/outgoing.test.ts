@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { newCall } from "../src/call/record.js";
+import type { OutgoingCall } from "../src/twilio/phone.js";
+import { today } from "../src/store/store.js";
 import { DEMO_NUMBER, PUBLIC_URL, testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
 import { business, profile, waitFor } from "./helpers.js";
 import { CALLER, relay, ticketIn, webhook } from "./twilio-helpers.js";
 
 let current: TestApp | null = null;
+/** Twilio's report that a call we placed is over. */
+const over = (line: TestApp, placed: OutgoingCall | undefined, params: Record<string, string>) =>
+  webhook(line, (placed?.statusUrl ?? "").replace(PUBLIC_URL, ""), params);
 const start = async (env: Record<string, string> = {}) => (current = await testApp({ ...TWILIO_ENV, ...env }));
 afterEach(async () => {
   await current?.app.close();
@@ -15,7 +20,7 @@ describe("calling out", () => {
   it("rings the visitor's phone within the limits", async () => {
     const line = await start();
     expect(await line.api("POST", "/api/call-me", { number: CALLER })).toEqual({ status: 200, body: { status: "calling" } });
-    expect(line.phone.placed).toMatchObject([{ to: CALLER, from: DEMO_NUMBER, maxSeconds: 360, statusUrl: null }]);
+    expect(line.phone.placed).toMatchObject([{ to: CALLER, from: DEMO_NUMBER, maxSeconds: 360 }]);
   });
 
   it("only ever rings a stranger with the demo's own words", async () => {
@@ -49,6 +54,67 @@ describe("calling out", () => {
   });
 });
 
+describe("the minutes a call we place holds", () => {
+  /** Nine minutes a day: six for calls we start, and three only for people calling in. */
+  const SHORT_DAY = { CAP_CALL_MINUTES_PER_DAY: "9" };
+  const callMe = (line: TestApp, last: number) => line.api("POST", "/api/call-me", { number: `+1415555010${last}` });
+  const used = async (line: TestApp) => (await line.store.usage(today())).callSeconds;
+
+  it.each(["no-answer", "busy", "failed", "canceled"])("come back as soon as Twilio says %s", async (CallStatus) => {
+    const line = await start(SHORT_DAY);
+    expect((await callMe(line, 1)).status).toBe(200);
+    expect((await callMe(line, 2)).body.error.code).toBe("daily_limit");
+    await over(line, line.phone.placed[0], { CallStatus, CallDuration: "0" });
+    expect((await callMe(line, 3)).status).toBe(200);
+    expect(await used(line)).toBe(0);
+  });
+
+  it("never include the ones kept for real callers", async () => {
+    const line = await start(SHORT_DAY);
+    await callMe(line, 1);
+    const answered = await webhook(line, "/twilio/voice", { From: "+14155550177", To: DEMO_NUMBER });
+    expect(answered.body).toContain("ConversationRelay");
+  });
+
+  it("come back when Twilio refuses to place the call", async () => {
+    const line = await start(SHORT_DAY);
+    line.phone.failsWith = new Error("nope");
+    expect((await callMe(line, 1)).status).toBe(502);
+    line.phone.failsWith = null;
+    expect((await callMe(line, 2)).status).toBe(200);
+  });
+
+  it("are swapped once for the time Twilio reports", async () => {
+    const line = await start();
+    await callMe(line, 1);
+    const [placed] = line.phone.placed;
+    const { socket, received } = await relay(line, ticketIn(placed?.twiml ?? ""));
+    await waitFor(() => received.length > 0);
+    await over(line, placed, { CallStatus: "completed", CallDuration: "42" });
+    await over(line, placed, { CallStatus: "completed", CallDuration: "42" });
+    socket.terminate();
+    await waitFor(async () => (await line.store.listCalls("demo"))[0]?.status === "ready");
+    expect(await used(line)).toBe(42);
+  });
+
+  it("can't be used after the call is over", async () => {
+    const line = await start();
+    await callMe(line, 1);
+    const [placed] = line.phone.placed;
+    await over(line, placed, { CallStatus: "no-answer" });
+    const { socket } = await relay(line, ticketIn(placed?.twiml ?? ""));
+    await waitFor(() => socket.readyState === socket.CLOSED);
+    expect(await line.store.listCalls("demo")).toEqual([]);
+  });
+
+  it("aren't given back by a report we can't place", async () => {
+    const line = await start(SHORT_DAY);
+    await callMe(line, 1);
+    expect((await webhook(line, "/twilio/status?call=made-up", { CallStatus: "no-answer" })).statusCode).toBe(204);
+    expect((await callMe(line, 2)).status).toBe(429);
+  });
+});
+
 describe("phoning a customer back", () => {
   async function askedFor(line: TestApp) {
     const owned = business({ id: "asha", profile: profile({ country: "US" }) });
@@ -66,7 +132,7 @@ describe("phoning a customer back", () => {
     const line = await start();
     expect((await decide(line)).body.decision).toMatchObject({ status: "calling" });
     const [placed] = line.phone.placed;
-    expect(placed).toMatchObject({ to: CALLER, statusUrl: `${PUBLIC_URL}/twilio/status?call=c1` });
+    expect(placed).toMatchObject({ to: CALLER });
     const { socket, received } = await relay(line, ticketIn(placed?.twiml ?? ""));
     await waitFor(() => received.length >= 2);
     socket.send(JSON.stringify({ type: "prompt", voicePrompt: "Yes that's fine", lang: "en", last: true }));
@@ -74,14 +140,14 @@ describe("phoning a customer back", () => {
     await waitFor(async () => (await line.store.getCall("c1"))?.decision?.status === "done");
     expect((await line.store.getCall("c1"))?.decision).toMatchObject({ outcome: "agreed" });
     // Twilio's "completed" arrives afterwards and must not undo that.
-    await webhook(line, "/twilio/status?call=c1", { CallStatus: "completed" });
+    await over(line, placed, { CallStatus: "completed", CallDuration: "20" });
     expect((await line.store.getCall("c1"))?.decision).toMatchObject({ status: "done", outcome: "agreed" });
   });
 
   it("tells the owner when nobody picks up", async () => {
     const line = await start();
     await decide(line);
-    expect((await webhook(line, "/twilio/status?call=c1", { CallStatus: "no-answer" })).statusCode).toBe(204);
+    expect((await over(line, line.phone.placed[0], { CallStatus: "no-answer", CallDuration: "0" })).statusCode).toBe(204);
     expect((await line.store.getCall("c1"))?.decision).toMatchObject({ status: "failed", outcome: "no_answer" });
     expect((await line.api("POST", "/api/calls/c1/decision", { kind: "call_back", when: null })).status).toBe(200);
   });

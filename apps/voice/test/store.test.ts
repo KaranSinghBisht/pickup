@@ -4,11 +4,10 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeUnfinishedCalls } from "../src/call/recover.js";
 import { newCall } from "../src/call/record.js";
-import { loadConfig } from "../src/config.js";
-import { DailyLimits } from "../src/limits/daily.js";
 import { OneTimeTokens } from "../src/limits/one-time.js";
 import { FileStore } from "../src/store/file.js";
 import { MemoryStore } from "../src/store/memory.js";
+import { today } from "../src/store/store.js";
 import { seedDemo } from "../src/store/seed.js";
 import { business } from "./helpers.js";
 
@@ -46,23 +45,27 @@ describe("the file store", () => {
     const store = new MemoryStore();
     await store.saveCall(call("cut"));
     await store.saveCall({ ...call("fine"), status: "ready" });
-    expect(await closeUnfinishedCalls(store)).toBe(1);
+    expect(await closeUnfinishedCalls(store, 360)).toBe(1);
     expect(await store.getCall("cut")).toMatchObject({ status: "failed", endReason: "server_restarted" });
     expect(await store.getCall("fine")).toMatchObject({ status: "ready" });
   });
-});
 
-describe("daily limits", () => {
-  it("gives the time back when a short call ends, and never stores the number", async () => {
+  it("still counts the minutes of calls a restart cut short", async () => {
     const store = new MemoryStore();
-    const limits = new DailyLimits(store, loadConfig({ CAP_CALL_MINUTES_PER_DAY: "6", CAP_CALL_SECONDS: "300" }).caps);
-    const first = await limits.admitCall("+14155550123");
-    expect(first.seconds).toBe(300);
-    expect((await limits.admitCall(null)).seconds).toBe(60);
-    await expect(limits.admitCall(null)).rejects.toMatchObject({ code: "daily_limit" });
-    await limits.settle(first, 30);
-    expect((await limits.admitCall(null)).seconds).toBe(270);
-    expect(JSON.stringify(await store.usage(new Date().toISOString().slice(0, 10)))).not.toContain("4155550123");
+    const now = new Date();
+    const startedAgo = (seconds: number) => new Date(now.getTime() - seconds * 1000).toISOString();
+    const cut = (id: string, seconds: number) => ({ ...call(id), channel: "phone" as const, startedAt: startedAgo(seconds) });
+    await store.saveCall(cut("short", 100));
+    // The server was down for hours, but no call runs past its limit.
+    await store.saveCall({ ...cut("long", 0), startedAt: startedAgo(5_000), channel: "browser" });
+    await store.saveCall({ ...cut("practice", 100), channel: "practice" });
+    await store.saveCall({ ...cut("counted already", 100), status: "summarising" });
+    await closeUnfinishedCalls(store, 360, now);
+    const days = [...new Set([today(now), today(new Date(startedAgo(100))), today(new Date(startedAgo(5_000)))])];
+    const usage = await Promise.all(days.map((day) => store.usage(day)));
+    expect(usage.reduce((total, { callSeconds }) => total + callSeconds, 0)).toBeCloseTo(460, 0);
+    await closeUnfinishedCalls(store, 360, now);
+    expect((await store.usage(today(new Date(startedAgo(100))))).callSeconds).toBeLessThanOrEqual(460);
   });
 });
 

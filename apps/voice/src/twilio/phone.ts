@@ -7,7 +7,7 @@ export interface OutgoingCall {
   twiml: string;
   maxSeconds: number;
   /** Told once when the call is over, answered or not. */
-  statusUrl: string | null;
+  statusUrl: string;
 }
 
 /** The one thing we ask Twilio's API to do. Tests replace it. */
@@ -29,7 +29,10 @@ export function twilioPhone({ accountSid, authToken }: TwilioConfig): Phone {
         timeout: RING_SECONDS,
         // Twilio hangs up by itself if our own time limit ever fails.
         timeLimit: maxSeconds + 30,
-        ...(statusUrl ? { statusCallback: statusUrl, statusCallbackMethod: "POST", statusCallbackEvent: ["completed"] } : {}),
+        statusCallback: statusUrl,
+        statusCallbackMethod: "POST",
+        // Also sent when the line is busy, nobody answers or the call fails.
+        statusCallbackEvent: ["completed"],
       });
     },
   };

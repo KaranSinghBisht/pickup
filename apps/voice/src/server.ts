@@ -20,7 +20,7 @@ async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const store = await FileStore.open(config.dataDir);
   await seedDemo(store, config.twilio?.demoNumber ?? null);
-  const interrupted = await closeUnfinishedCalls(store);
+  const interrupted = await closeUnfinishedCalls(store, config.caps.callSeconds);
   const limits = new DailyLimits(store, config.caps);
   const backup = new ScriptBrain();
   const brain = config.anthropicApiKey

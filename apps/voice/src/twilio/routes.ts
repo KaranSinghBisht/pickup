@@ -10,7 +10,9 @@ import { isTwilioSocket, isTwilioWebhook } from "./signature.js";
 import { hangupTwiml } from "./twiml.js";
 
 const Incoming = z.object({ From: z.string().max(200), To: z.string().max(200).default("") });
-const StatusQuery = z.object({ call: z.string().min(1).max(64) });
+const PlacedQuery = z.object({ call: z.string().min(1).max(64) });
+/** Seconds since the call was answered. A call nobody answered may leave it out. */
+const Ended = z.object({ CallDuration: z.coerce.number().min(0).catch(0) });
 
 /** Twilio drops the call after ten messages it doesn't know, so it only ever gets these two. */
 function toRelayMessage(event: CallEvent): object | null {
@@ -50,7 +52,7 @@ export function addTwilioRoutes(app: FastifyInstance, services: Services, line: 
   });
 
   app.post("/twilio/status", { preHandler: fromTwilio }, async (request, reply) => {
-    await line.callbackEnded(StatusQuery.parse(request.query).call);
+    await line.ended(PlacedQuery.parse(request.query).call, Ended.parse(request.body).CallDuration);
     return reply.status(204).send();
   });
 

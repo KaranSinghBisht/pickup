@@ -5,6 +5,13 @@ import { today, type Store } from "../store/store.js";
 
 /** Time after which a call that was let in but never settled stops holding room. */
 const GRACE_SECONDS = 120;
+/** Calls we start stop at this share of the day, so real callers still get through. */
+const SHARE_WE_CAN_START = 2 / 3;
+/** People who hide their number are counted together, or hiding it would be a way past the limit. */
+const HIDDEN_NUMBER = "hidden";
+
+/** Who starts a call: someone ringing us, us ringing someone, or a visitor in their browser. */
+export type CallSource = "incoming" | "outgoing" | "browser";
 
 const hashCaller = (number: string) => createHash("sha256").update(number).digest("hex").slice(0, 24);
 
@@ -24,6 +31,7 @@ export type Reserve = (usd: number) => Promise<Spending>;
 /** The spending caps: call minutes, calls per caller and model dollars, per day. */
 export class DailyLimits {
   private readonly held = new Set<Admission>();
+  private readonly settled = new WeakSet<Admission>();
 
   constructor(
     private readonly store: Store,
@@ -35,27 +43,38 @@ export class DailyLimits {
     return today(this.now());
   }
 
-  /** Lets a call in, or explains that today's minutes or this caller's calls are used up. */
-  async admitCall(callerNumber: string | null): Promise<Admission> {
-    const usage = await this.store.usage(this.day());
-    const left = this.caps.minutesPerDay * 60 - usage.callSeconds - this.secondsHeld();
-    if (left <= 0) throw new AppError("daily_limit", 429, "The line has reached today's call limit. Please try again tomorrow.");
-    const key = callerNumber && hashCaller(callerNumber);
-    if (key && (usage.callers[key] ?? 0) >= this.caps.callsPerCaller) {
+  /** Lets a call in, or explains that today's minutes or this number's calls are used up. */
+  async admitCall(source: CallSource, number: string | null): Promise<Admission> {
+    const admission = this.hold(source, (await this.store.usage(this.day())).callSeconds);
+    // Browser calls have no number. Each visitor has hourly limits instead.
+    if (source === "browser") return admission;
+    const key = hashCaller(number ?? HIDDEN_NUMBER);
+    // Counted first and checked after, so calls arriving together can't all pass.
+    const { callers } = await this.store.addUsage(this.day(), { caller: key });
+    if ((callers[key] ?? 0) > this.caps.callsPerCaller) {
+      this.held.delete(admission);
       throw new AppError("caller_limit", 429, "That number has reached today's call limit. Please try again tomorrow.");
     }
-    const seconds = Math.min(this.caps.callSeconds, Math.ceil(left));
-    // Held before the next await, so calls arriving together can't share the same minutes.
-    const admission = { seconds, expiresAt: this.now().getTime() + (seconds + GRACE_SECONDS) * 1000 };
-    this.held.add(admission);
-    if (key) await this.store.addUsage(this.day(), { caller: key });
     return admission;
   }
 
-  /** Swaps the time held for the time really used. */
+  /** Swaps the time held for the time really used. Only the first report of a call's end counts. */
   async settle(admission: Admission, usedSeconds: number): Promise<void> {
-    this.held.delete(admission);
+    if (this.settled.has(admission)) return;
+    this.settled.add(admission);
     await this.store.addUsage(this.day(), { callSeconds: Math.max(0, usedSeconds) });
+    this.held.delete(admission);
+  }
+
+  /** Takes room for one call in a single step, so calls arriving together can't share the same minutes. */
+  private hold(source: CallSource, usedSeconds: number): Admission {
+    const share = source === "incoming" ? 1 : SHARE_WE_CAN_START;
+    const left = this.caps.minutesPerDay * 60 * share - usedSeconds - this.secondsHeld();
+    if (left <= 0) throw new AppError("daily_limit", 429, "The line has reached today's call limit. Please try again tomorrow.");
+    const seconds = Math.min(this.caps.callSeconds, Math.ceil(left));
+    const admission = { seconds, expiresAt: this.now().getTime() + (seconds + GRACE_SECONDS) * 1000 };
+    this.held.add(admission);
+    return admission;
   }
 
   /**

@@ -31,10 +31,20 @@ export interface PhoneLineDeps {
 
 const TICKET_MS = 3 * 60 * 1000;
 const BROWSER_TOKEN_SECONDS = 300;
+/** Longer than any call we place, so Twilio's report that it's over always finds it. */
+const PLACED_MS = 60 * 60 * 1000;
+
+/** A call we placed and haven't heard the end of. */
+interface Placed {
+  ticketId: string;
+  parentId: string | null;
+  admission: Admission;
+}
 
 /** Real calls: answering them, placing them, and letting a browser make one. */
 export class PhoneLine {
   readonly tickets = new OneTimeTokens<Ticket>(TICKET_MS);
+  private readonly placed = new OneTimeTokens<Placed>(PLACED_MS);
   private readonly browsers = new OneTimeTokens<{ businessId: string; visitorId: string }>(BROWSER_TOKEN_SECONDS * 1000);
 
   constructor(private readonly deps: PhoneLineDeps) {}
@@ -45,8 +55,10 @@ export class PhoneLine {
     if (!caller) return hangupTwiml();
     const { business, ...details } = caller;
     try {
-      const admission = await this.deps.limits.admitCall(details.callerNumber);
-      return this.twimlFor(business, { ...details, parentId: null, admission });
+      const source = details.channel === "browser" ? "browser" : "incoming";
+      const admission = await this.deps.limits.admitCall(source, details.callerNumber);
+      const ticketId = this.tickets.issue({ ...details, businessId: business.id, parentId: null, admission });
+      return this.twimlFor(business, ticketId);
     } catch (error) {
       if (error instanceof AppError) return busyTwiml(business.profile);
       throw error;
@@ -55,7 +67,7 @@ export class PhoneLine {
 
   async callMe(business: Business, number: string, visitorId: string): Promise<void> {
     requireDiallable(number, this.deps.prefixes);
-    const admission = await this.deps.limits.admitCall(number);
+    const admission = await this.deps.limits.admitCall("outgoing", number);
     await this.dial(business, { channel: "phone", callerNumber: number, visitorId, parentId: null, admission }, number);
   }
 
@@ -63,7 +75,7 @@ export class PhoneLine {
     const number = call.callerNumber;
     if (!number) throw new Error("This call has no number to phone back");
     requireDiallable(number, this.deps.prefixes);
-    const admission = await this.deps.limits.admitCall(number);
+    const admission = await this.deps.limits.admitCall("outgoing", number);
     await this.dial(
       business,
       { channel: "phone", callerNumber: number, visitorId: call.visitorId, parentId: call.id, admission },
@@ -82,8 +94,22 @@ export class PhoneLine {
     };
   }
 
-  /** Twilio says a callback is over. If nobody picked up, tell the owner. */
-  async callbackEnded(parentId: string): Promise<void> {
+  /** Twilio says a call we placed is over, answered or not. */
+  async ended(placedId: string, seconds: number): Promise<void> {
+    const call = await this.release(placedId, seconds);
+    if (call?.parentId) await this.markUnanswered(call.parentId);
+  }
+
+  /** Gives back the minutes a call held, and cancels its ticket if nobody used it. */
+  private async release(placedId: string, seconds: number): Promise<Placed | null> {
+    const call = this.placed.take(placedId);
+    if (!call) return null;
+    this.tickets.take(call.ticketId);
+    await this.deps.limits.settle(call.admission, seconds);
+    return call;
+  }
+
+  private async markUnanswered(parentId: string): Promise<void> {
     await this.deps.store.updateCall(parentId, (call) => {
       const { decision } = call;
       // Once the customer has picked up, the call itself reports how it went.
@@ -103,20 +129,28 @@ export class PhoneLine {
     return business && { business, channel: "browser" as const, callerNumber: null, visitorId: browser.visitorId };
   }
 
-  private twimlFor(business: Business, details: Omit<Ticket, "businessId">): string {
-    const ticket = this.tickets.issue({ ...details, businessId: business.id });
+  private twimlFor(business: Business, ticket: string): string {
     return relayTwiml({ publicUrl: this.deps.publicUrl, ticket, profile: business.profile });
   }
 
   private async dial(business: Business, details: Omit<Ticket, "businessId">, to: string): Promise<void> {
     const { phone, publicUrl, twilio } = this.deps;
-    await phone.call({
-      to,
-      from: business.phoneNumber ?? twilio.demoNumber,
-      twiml: this.twimlFor(business, details),
-      maxSeconds: details.admission.seconds,
-      statusUrl: details.parentId ? `${publicUrl}/twilio/status?call=${encodeURIComponent(details.parentId)}` : null,
-    });
+    const { admission, parentId } = details;
+    const ticketId = this.tickets.issue({ ...details, businessId: business.id });
+    const placedId = this.placed.issue({ ticketId, parentId, admission });
+    try {
+      await phone.call({
+        to,
+        from: business.phoneNumber ?? twilio.demoNumber,
+        twiml: this.twimlFor(business, ticketId),
+        maxSeconds: admission.seconds,
+        statusUrl: `${publicUrl}/twilio/status?call=${placedId}`,
+      });
+    } catch (error) {
+      // Twilio may have placed it and answered us too late. Without its ticket, that call hangs up.
+      await this.release(placedId, 0);
+      throw error;
+    }
   }
 }
 
