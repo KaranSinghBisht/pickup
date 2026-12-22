@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { ApiError, Business, CallRecord, Health } from "@pickup/core";
 import { z } from "zod";
 import { isOwnerId, OWNER_HEADER } from "@/lib/owner";
+import { visitorAddress } from "@/lib/visitor-address";
 
 const BASE_URL = process.env.VOICE_INTERNAL_URL ?? "http://127.0.0.1:8787";
 const TOKEN = process.env.INTERNAL_API_TOKEN || "local-dev-only";
@@ -20,23 +21,17 @@ async function ownerId(): Promise<string> {
   return id;
 }
 
-/**
- * The visitor's address, for the voice server's per-address limits. Only Vercel's
- * header is trusted: it replaces whatever the browser sent. Anywhere else a
- * visitor could make one up, so we send none.
- */
-async function visitorIp(): Promise<string | null> {
-  if (!process.env.VERCEL) return null;
-  return (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || null;
-}
-
 /** Sends one request to the voice server on behalf of the current visitor. */
 export async function callVoiceServer(path: string, init: { method?: string; body?: string } = {}): Promise<Response> {
   const requestHeaders: Record<string, string> = {
     authorization: `Bearer ${TOKEN}`,
     "x-owner-id": await ownerId(),
   };
-  const ip = await visitorIp();
+  const ip = visitorAddress({
+    onVercel: Boolean(process.env.VERCEL),
+    isDev: process.env.NODE_ENV === "development",
+    forwardedFor: (await headers()).get("x-forwarded-for"),
+  });
   if (ip) requestHeaders["x-visitor-ip"] = ip;
   if (init.body !== undefined) requestHeaders["content-type"] = "application/json";
   try {

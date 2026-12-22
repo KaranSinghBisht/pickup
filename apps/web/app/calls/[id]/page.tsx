@@ -1,3 +1,4 @@
+import { emergencyNumber, PHRASES } from "@pickup/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,8 +26,9 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
   const business = call && (await getBusiness(call.businessId));
   if (!call || !business) notFound();
   const callback = call.decision?.callbackCallId ? await getCall(call.decision.callbackCallId) : null;
-  const { timezone, ownerName } = business.profile;
+  const { timezone, ownerName, ownerLanguage, country } = business.profile;
   const working = call.status === "live" || call.status === "summarising" || call.decision?.status === "calling";
+  const danger = callback?.emergency ? PHRASES[ownerLanguage].dangerReport[callback.emergency](emergencyNumber(country)) : null;
   const length = duration(call.startedAt, call.endedAt);
   return (
     <>
@@ -48,6 +50,11 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
             <p className="rounded-[3px] bg-slip-pale p-6 text-lg">{working ? "The message is still being written." : "The caller hung up without leaving a message."}</p>
           )}
           <aside aria-label="Your answer">
+            {danger && (
+              <p lang={ownerLanguage} className="mb-4 rounded-md border-2 border-urgent px-4 py-3">
+                <strong className="block text-urgent">{danger.headline}</strong>{danger.text}
+              </p>
+            )}
             {call.decision ? <DecisionStatus call={call} timezone={timezone} /> : call.summary && <DecisionPanel callId={call.id} timezone={timezone} />}
           </aside>
         </div>
