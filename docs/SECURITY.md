@@ -54,7 +54,8 @@ fixed. Its verdict: nothing it found should hold up a public demo with "call me"
 - A request that isn't finished in 10 seconds is dropped, and a visitor's connection closes as soon as it's answered.
   Without either, one address could hold enough connections open to keep every phone call out; the reviewer found both
   before anything was deployed. We tested against Node's own limit on connections, not Fly's.
-- Our website asks on its visitors' behalf, so each visitor gets 240 of those requests a minute and 12 at once. Before
+- Our website asks on its visitors' behalf, so each visitor gets 240 of those requests a minute and 12 at once. That's
+  enough for three windows watching a live call. Five behind one address, such as one office, get an error page. Before
   that, one visitor could load enough pages to crash the voice server; also found before anything was deployed.
 - Saved calls may take 5 MB together, and at most 2,000 are kept. A normal call is about 2 KB. When it's full, tries of the
   shared demo go first and customers' phone calls last, each time from whoever takes up the most room. Saved businesses can add about 21 MB more, which slows each save.
