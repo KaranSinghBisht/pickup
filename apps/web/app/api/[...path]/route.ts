@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { isSameSite } from "@/lib/same-site";
 import { callVoiceServer, VoiceServerError } from "@/lib/voice-server";
 
 /** The only calls a browser may make through us. */
@@ -18,16 +19,11 @@ function problem(status: number, code: string, message: string): Response {
   return Response.json({ error: { code, message } }, { status });
 }
 
-function isSameSite(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  return origin === null ? request.method === "GET" : new URL(origin).host === request.headers.get("host");
-}
-
 async function handle(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const path = (await context.params).path.join("/");
   const allowed = ALLOWED.some(([method, pattern]) => method === request.method && pattern.test(path));
   if (!allowed) return problem(404, "not_found", "That doesn't exist.");
-  if (!isSameSite(request)) return problem(403, "wrong_origin", "Open Pickup directly and try again.");
+  if (!isSameSite(request.method, request.headers.get("origin"), request.headers.get("host"))) return problem(403, "wrong_origin", "Open Pickup directly and try again.");
   const body = request.method === "GET" ? undefined : await request.text();
   if (body && body.length > MAX_BODY) return problem(413, "too_long", "That's too long. Shorten it and try again.");
   try {

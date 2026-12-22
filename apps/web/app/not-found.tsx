@@ -1,7 +1,10 @@
+import { connection } from "next/server";
 import { ButtonLink } from "@/features/shell/button";
 import { AppHeader } from "@/features/shell/header";
 
-export default function NotFound() {
+export default async function NotFound() {
+  // Rendered per request, because the page's scripts need that request's nonce.
+  await connection();
   return (
     <>
       <AppHeader />
