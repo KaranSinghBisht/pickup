@@ -20,6 +20,24 @@ real call.
 So before model tokens, a minute costs about $0.079 on the US number, $0.074 in the browser, and $0.120 on a "call me"
 to an Indian mobile.
 
+## Wed Dec 23, 2026: real Claude, typed callers
+
+From `pnpm eval --claude`: 15 scripted callers in English, Hindi and Spanish, run from a Mac in India. No phone or sound
+involved, so listening and speaking time come on top.
+
+| Question | Measured |
+|---|---|
+| Time until Claude's first words (`claude-haiku-5-5`, 68 replies a run) | Half within 0.72 to 0.75 s, 95% within 0.88 to 1.39 s, over three runs |
+| Time to write the owner's message (`claude-sonnet-5-6`) | Half within 2.5 s (3.2 s on the first run) |
+| Time to draft a business from one sentence | 2.9 to 4.2 s, four drafts |
+| Claude's cost | About $0.008 a call, message included. About $0.008 a draft |
+| Times Claude failed and the script took over | 0 in three runs |
+| Made-up prices or promises the caller heard | 0 found by the grader. Reading the calls turned up one it missed, "tomorrow works", now blocked |
+| Calls that went as expected | First run 7 of 15: seven of the eight misses were the grader wanting the caller's own words where Claude had translated or reworded them, one was Claude asking for a street address until the call was lost. After the fixes 15, then 14 of 15 (one goodbye without hanging up) |
+
+Also checked through the public address: requests without Twilio's signature are refused, signed ones get the right
+answer. Twilio won't let a number call itself (error 21216), so the first real call has to ring a person.
+
 ## Still to measure on real calls
 
 - How Hindi and Spanish sound, and how well mixed Hindi and English is transcribed.

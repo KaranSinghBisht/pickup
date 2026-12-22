@@ -15,7 +15,15 @@ pnpm typecheck
 pnpm eval       # scripted callers against the agent and its rules
 ```
 
-To use Claude and real phone calls, copy `.env.example` to `.env` and fill in the keys you have.
+To use Claude and real phone calls, copy `.env.example` to `.env` and fill in the keys you have. Both apps read that file.
+
+Twilio has to reach the voice server, so for real calls from your own machine:
+
+1. Run a tunnel to port 8787, such as `cloudflared tunnel --url http://127.0.0.1:8787`.
+2. Put its address in `VOICE_PUBLIC_URL`, set `INTERNAL_API_TOKEN` to a long random string, and restart.
+3. Run `pnpm --filter @pickup/voice connect-number` to point your Twilio number at it.
+
+`pnpm eval --claude` runs the scripted callers against the real model. It costs about 12 cents.
 
 ## Layout
 

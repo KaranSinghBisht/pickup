@@ -16,3 +16,4 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Tue Dec 22 | Claude Code (Opus 5.6), second agent | Eight of the nine fixed: limits that turned real customers away, voicemail mistakes, promises on callbacks, storage limits. The ninth is in `SECURITY.md` |
 | Tue Dec 22 | Claude Code (Opus 5.6), separate reviewer | Last check: nothing left that should stop a public demo with call-me off; three points to fix before calling out |
 | Tue Dec 22 | Claude Code (Opus 5.6) | Fixed those three: stated times, possible recordings, a full store. `pnpm audit` found no known vulnerabilities |
+| Wed Dec 23 | Claude Code (Opus 5.6) | First real Claude conversations (three eval runs, three browser journeys) and fixes for what they showed; the eval now measures a real model; Twilio number connected through a temporary tunnel |
