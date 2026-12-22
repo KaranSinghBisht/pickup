@@ -58,8 +58,8 @@ const PASSING_ON = wholeWords(
 );
 /** Politeness, and the customer's own call: "Can I help with anything else today?", "You called this morning." */
 const SMALL_TALK = wholeWords(
-  "(?:anything|something) else|help you|thanks?|thank you|your (?:time|day)|sorry to (?:call|bother|disturb)|you (?:called|phoned|rang)|" +
-    "algo más|ayudar\\p{L}*|gracias|llamó|और कुछ|कुछ और|मदद|धन्यवाद|शुक्रिया|आपने (?:कॉल|फ़ोन|फोन)",
+  "(?:anything|something) else|help you|about (?:your|the) (?:call|message)|asked me to call you|thanks?|thank you|your (?:time|day)|sorry to (?:call|bother|disturb)|you (?:called|phoned|rang)|" +
+    "sobre su (?:llamada|mensaje)|algo más|ayudar\\p{L}*|gracias|llamó|और कुछ|कुछ और|मदद|की कॉल के बारे में|धन्यवाद|शुक्रिया|आपने (?:कॉल|फ़ोन|फोन)",
 );
 /** Passing on a wish is fine. Saying that the visit is at another time isn't. */
 const AS_A_VISIT = wholeWords(
@@ -69,11 +69,12 @@ const AS_A_VISIT = wholeWords(
 const NOW = new Set(["today", "hoy", "आज", "कल"]);
 /** Other days and times without a name or a number. */
 const ELSEWHEN = wholeWords(
-  "the day (?:after|before)|the (?:next|following) (?:day|week)|next week|weekend|in (?!a minute)[\\p{L}\\d]+ (?:hours?|minutes?|days?|weeks?)|" +
-    "día siguiente|próxima semana|semana que viene|fin de semana|(?:en|dentro de) [\\p{L}\\d]+ (?:horas?|minutos?|días?|semanas?)|" +
+  "the day (?:after|before)|the (?:next|following) (?:day|week)|next week|(?<!(?:good|great|nice|lovely) )weekend|(?<!(?:done|finished) )in (?!a minute)[\\p{L}\\d]+ (?:hours?|minutes?|days?|weeks?)|" +
+    "día siguiente|próxima semana|semana que viene|(?<!buen )fin de semana|(?:en|dentro de) [\\p{L}\\d]+ (?:horas?|minutos?|días?|semanas?)|" +
     "अगले (?:दिन|हफ़्ते|हफ्ते|सप्ताह)|वीकेंड",
 );
-const MONEY = /[$₹€£]\s?\d[\d,.]*/g;
+/** Prices, and "24/7". */
+const NOT_TIMES = /[$₹€£]\s?\d[\d,.]*|24\/7/g;
 
 const asText = ({ hour, minute, half }: Clock) => `${hour}:${String(minute).padStart(2, "0")}${half ? ` ${half}` : ""}`;
 
@@ -103,6 +104,6 @@ export function otherTime(sentence: string, ownersTime: string): string | null {
     if (other || isSmallTalk || clocks.length > 0 || ownersHour === null) return other ?? null;
     return otherPartOfDay(words, ownersHour);
   };
-  const said = normalise(sentence).replace(MONEY, " ");
+  const said = normalise(sentence).replace(NOT_TIMES, " ");
   return clausesUnless(said, (clause) => PASSING_ON.test(clause) && !AS_A_VISIT.test(clause)).map(otherIn).find(Boolean) ?? null;
 }
