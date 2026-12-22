@@ -35,6 +35,10 @@ involved, so listening and speaking time come on top.
 | Made-up prices or promises the caller heard | 0 found by the grader. Reading the calls turned up one it missed, "tomorrow works", now blocked |
 | Calls that went as expected | First run 7 of 15: seven of the eight misses were the grader wanting the caller's own words where Claude had translated or reworded them, one was Claude asking for a street address until the call was lost. After the fixes 15, then 14 of 15 (one goodbye without hanging up) |
 
+Our Claude account allows only so many requests at once: 12 short ones together were fine, 64 were mostly refused ("Number
+of concurrent requests"), and the script answered instead. That could happen with many callers at the same moment. The
+limit rises with the account's usage tier. Checks that ask Claude directly run four at a time and count refusals.
+
 Also checked through the public address: requests without Twilio's signature are refused, signed ones get the right
 answer. Twilio won't let a number call itself (error 21216), so the first real call has to ring a person.
 

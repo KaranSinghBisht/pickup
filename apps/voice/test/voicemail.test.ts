@@ -19,6 +19,8 @@ const GREETINGS = [
   "El número que usted marcó no está disponible.",
   "आप जिस नंबर पर कॉल कर रहे हैं वह अभी स्विच ऑफ है।",
   "कृपया बीप के बाद अपना संदेश छोड़ें।",
+  "The mailbox belonging to Tom is full.",
+  "Your call cannot be completed as dialed.",
 ];
 /** Things people say. Hanging up on one of them is worse than talking to a machine. */
 const PEOPLE = [
@@ -62,6 +64,13 @@ const EITHER = [
   "Para dejar un mensaje, marque uno.",
   "Diga su nombre y el motivo de su llamada.",
   "संदेश छोड़ने के लिए एक दबाएँ",
+  "Hey, it's Sam. Sorry I missed you, I'll call you back as soon as I can.",
+  "The person you're calling is using a screening service. Go ahead and say your name and why you're calling.",
+  "This is Tom Baker. I'm not available, leave your details and I'll get back to you.",
+  "Hello, no one is available to take your call.",
+  "Este es el teléfono de Carlos, ahora no estoy disponible, deje sus datos.",
+  "नमस्ते, मैं रवि, अभी फ़ोन नहीं उठा सकता, मैसेज छोड़ दें।",
+  "आप जिस व्यक्ति से संपर्क करना चाहते हैं वह अभी दूसरी कॉल पर व्यस्त है।",
 ];
 const ANSWERS = ["Yes, that works", "Sí, perfecto", "No puedo el jueves, mejor el viernes", "हाँ, ठीक है", "I'm not available right now, can you do Friday?", "Who's calling?", "What's the reason for your call?", "¿Cuál es el motivo de su llamada?"];
 
@@ -136,6 +145,16 @@ describe("a greeting on a call back", () => {
     await line.say("Yes, that works");
     await line.session.close();
     expect(await decision()).toMatchObject({ status: "done", outcome: "agreed", customerReply: "Yes, that works" });
+  });
+
+  it.each([
+    "Yes that's fine, and if I'm out just leave a message with my wife",
+    "Maria's phone, you've reached her husband. Yes, tell Asha that's fine",
+  ])("doesn't lose a yes that mentions a message (%s)", async (words) => {
+    const { line, decision } = await phoneBack(() => 60_000);
+    await line.say(words);
+    await line.session.close();
+    expect(await decision()).toMatchObject({ status: "done", outcome: "agreed", customerReply: words });
   });
 
   it("is only looked for in the first thing we hear", async () => {

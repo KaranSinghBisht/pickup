@@ -35,6 +35,7 @@ low findings, fixed the same night and tested by the author, not yet re-checked 
   separate networks can still get past them and fill our 1,000 places, which refuses new sign-ups but deletes nothing.
 - On a callback, a day or time that isn't the owner's is stopped and theirs is said instead. It reads the ways of
   saying a time that we thought of, in English, Hindi and Spanish.
-- Telling a recording from a person is a guess. When unsure, the owner is told so and can try again.
+- Telling a recording from a person is a guess. When unsure, the owner is told so and can have the customer
+  called again, within the daily limit for one number.
 - The price and promise rules are word patterns. They blocked every lie in our tests, which we wrote ourselves; new
   wording can get through.

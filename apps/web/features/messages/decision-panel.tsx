@@ -1,13 +1,11 @@
 "use client";
 
-import type { DecisionKind } from "@pickup/core";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/features/shell/button";
 import { Problem } from "@/features/shell/notice";
-import { decide, messageOf } from "@/lib/client-api";
 import { dateTime } from "@/lib/format";
 import { fromWallClock, nextAt, wallClock } from "@/lib/zoned-time";
+import { useDecision } from "./use-decision";
 
 const TIME_QUESTIONS = { accept: "When will you come?", call_back: "When will you ring them?" };
 
@@ -38,22 +36,8 @@ function TimeStep({ kind, timezone, busy, onConfirm, onBack }: {
 }
 
 export function DecisionPanel({ callId, timezone }: { callId: string; timezone: string }) {
-  const router = useRouter();
+  const { busy, problem, send } = useDecision(callId);
   const [choosing, setChoosing] = useState<"accept" | "call_back" | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  async function send(kind: DecisionKind, when: string | null) {
-    setBusy(true);
-    setProblem(null);
-    try {
-      await decide(callId, { kind, when });
-      router.refresh();
-    } catch (error) {
-      setProblem(messageOf(error));
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="space-y-3">

@@ -19,3 +19,6 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6) | First real Claude conversations (three eval runs, three browser journeys) and fixes for what they showed; the eval now measures a real model; Twilio number connected through a temporary tunnel |
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Re-check of the last fixes and the real-Claude changes: three medium and four low findings |
 | Wed Dec 23 | Claude Code (Opus 5.6) | Fixed all seven: times on callbacks are read as times, recordings that keep talking, daily limits for new businesses, demo tries dropped first, known hosts only |
+| Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Sent its test sentences: 32 ways to agree to a day, 16 ordinary ones, 20 wrong times, 15 greetings, 3 real yes answers |
+| Wed Dec 23 | Claude Code (Opus 5.6) | Fixed what they showed, turned them into tests, and added "Call them again" and "Change your answer" for callbacks without a clear answer |
+| Wed Dec 23 | Claude Code (Opus 5.6) | The backup script no longer takes "okay, how much will it cost?" as a yes; Claude no longer says another time back to the customer |

@@ -167,6 +167,23 @@ describe("phoning a customer back", () => {
     expect((await line.api("POST", "/api/calls/c1/decision", { kind: "call_back", when: null })).status).toBe(200);
   });
 
+  it.each([
+    ["wasn't clear", "How much is a visit?", "unclear"],
+    ["may have been a recording", "This is Tom Baker, leave your details", "maybe_recording"],
+  ])("can be done again when the answer %s", async (_name, words, outcome) => {
+    const line = await start();
+    await decide(line);
+    const { socket, received } = await relay(line, await answer(line, line.phone.placed[0]));
+    await waitFor(() => received.length >= 2);
+    const before = received.length;
+    socket.send(JSON.stringify({ type: "prompt", voicePrompt: words, lang: "en", last: true }));
+    await waitFor(() => received.length > before);
+    socket.terminate();
+    await waitFor(async () => (await line.store.getCall("c1"))?.decision?.outcome === outcome);
+    expect((await decideAgain(line)).body.decision).toMatchObject({ status: "calling", outcome: null, customerReply: null });
+    expect(line.phone.placed).toHaveLength(2);
+  });
+
   describe("when Twilio never says how it went", () => {
     const status = async (line: TestApp) => (await line.store.getCall("c1"))?.decision;
     const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * 60_000);

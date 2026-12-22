@@ -11,7 +11,9 @@ const RECORDINGS: readonly RegExp[] = [
   /\b(?:after|at) the (?:tone|beep)\b/,
   /\breached the voice ?mail(?:box)? (?:of|for)\b/,
   /\bforwarded to (?:an? )?(?:automat\w+ )?voice ?(?:mail|messag)/,
-  /\bmailbox (?:is full|is not set up|has not been set up)\b/,
+  /\bmailbox (?:(?:belonging to|of|for) .{1,40} )?(?:is full|is not set up|has not been set up)\b/,
+  /\bcall (?:cannot|can't|could not) be completed as dial/,
+  /\bwhen you (?:have|are) (?:finished|done) recording\b/,
   new RegExp(`\\b(?:number|subscriber|customer|person) you (?:have |are )?(?:dialed|dialled|calling|trying to (?:reach|call)) (?:is|has been) (?:currently )?${UNREACHABLE}`),
   /(?:después de|tras|al (?:oír|escuchar)) (?:la señal|el tono|el pitido)/,
   /después del (?:tono|pitido)/,
@@ -39,10 +41,13 @@ const DOUBTFUL: readonly RegExp[] = [
   /(?:motivo|razón) de (?:su|la) llamada/,
   /(?:\d|एक|दो|तीन|चार|पाँच|पांच|शून्य) (?:दबाएं|दबाएँ|दबाइए|दबाए)/,
   /कॉल (?:करने )?का कारण/,
+  /\bsorry (?:i|we)(?:'ve| have)? missed (?:you|your call)\b/,
+  /\bno one is available to (?:take|answer)\b/,
   /no (?:puedo|podemos) (?:atender|contestar|responder) (?:a )?(?:su|tu) llamada/,
-  /dej[ea] (?:su|tu) (?:mensaje|nombre)/,
+  /dej[ea] (?:sus?|tus?) (?:mensaje|nombre|número|datos)/,
   /dej[ea](?:me|nos) (?:su|tu|un) (?:mensaje|nombre)/,
-  /अपना (?:नाम|नंबर|संदेश|मैसेज) (?:छोड़|रिकॉर्ड)/,
+  /(?:नाम|नंबर|संदेश|मैसेज) (?:छोड़|रिकॉर्ड)/,
+  /आप जिस (?:व्यक्ति|नंबर|ग्राहक|उपभोक्ता|सब्सक्राइबर) .*व्यस्त/,
 ].map(composed);
 
 /** Some Devanagari letters can be written two ways. This makes a pattern match the one `tidy` gives. */
@@ -51,6 +56,11 @@ function composed(pattern: RegExp): RegExp {
 }
 
 const tidy = (words: string) => words.normalize("NFC").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
+
+/** "Yes, that's fine, and leave a message with my wife." A greeting has nothing to say yes to. */
+const YES = composed(/(?<!\p{L})(?:yes|yeah|yep|sure|that works|that's (?:fine|good|okay|ok)|sí|claro|perfecto|está bien|हाँ|हां|जी|ठीक है)(?![\p{L}\p{M}])/u);
+
+export const saysYes = (words: string): boolean => YES.test(tidy(words));
 
 /** True for words that can only come from a voicemail or network recording. When in doubt it's a person. */
 export function isVoicemail(words: string): boolean {

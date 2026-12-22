@@ -76,7 +76,7 @@ describe("phoning the customer back", () => {
     await line.say("How much is a visit?");
     expect(line.spoken()).toContain("300");
     await line.session.close();
-    expect(await decision()).toMatchObject({ outcome: "unclear", customerReply: "How much is a visit?" });
+    expect(await decision()).toMatchObject({ status: "failed", outcome: "unclear", customerReply: "How much is a visit?" });
   });
 
   it("says nobody answered when the customer never spoke", async () => {

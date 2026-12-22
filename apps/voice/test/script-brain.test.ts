@@ -142,6 +142,15 @@ describe("readAnswer", () => {
   it("notices a question", () => {
     expect(readAnswer("accept", "How much will it cost?")).toEqual({ outcome: "unclear", isQuestion: true });
   });
+
+  it.each(["ठीक-ठीक कितने बजे?", "ठीक कितने बजे आएंगे", "जी, कितना खर्चा होगा?", "Sure, what time is that", "Okay, how much will it cost?", "Bien, ¿y cuánto cuesta?"])(
+    "doesn't take a question that starts like a yes as one: %s",
+    (words) => expect(readAnswer("accept", words)).toEqual({ outcome: "unclear", isQuestion: true }),
+  );
+
+  it.each(["Yes, that works. Okay?", "Yes, confirmed", "जी हाँ, चलेगा", "Sí, perfecto"])("still takes a yes: %s", (words) => {
+    expect(readAnswer("accept", words)).toEqual({ outcome: "agreed", isQuestion: false });
+  });
 });
 
 describe("detectByText", () => {

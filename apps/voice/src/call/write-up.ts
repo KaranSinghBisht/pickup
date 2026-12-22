@@ -1,4 +1,4 @@
-import type { BusinessProfile, CallRecord } from "@pickup/core";
+import type { BusinessProfile, CallbackOutcome, CallRecord } from "@pickup/core";
 import type { Brain, CallNotes } from "../brain/brain.js";
 import { describeError } from "../errors.js";
 import type { Store } from "../store/store.js";
@@ -41,6 +41,9 @@ export async function writeUpInbound(tools: WriteUpTools, profile: BusinessProfi
   }));
 }
 
+/** We don't know what the customer thinks of the plan, so the owner may have them called again. */
+const NO_ANSWER_YET: readonly CallbackOutcome[] = ["no_answer", "maybe_recording", "unclear"];
+
 /** Records how the customer took the plan on both calls: this one and the one it answers. */
 export async function writeUpCallback(
   tools: WriteUpTools,
@@ -55,7 +58,7 @@ export async function writeUpCallback(
       decision: parent.decision && {
         ...parent.decision,
         ...result,
-        status: result.outcome === "no_answer" || result.outcome === "maybe_recording" ? "failed" : "done",
+        status: NO_ANSWER_YET.includes(result.outcome) ? "failed" : "done",
         callbackCallId: call.id,
       },
     }));

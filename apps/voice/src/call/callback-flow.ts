@@ -1,7 +1,7 @@
 import type { BusinessProfile, CallbackOutcome, LanguageCode } from "@pickup/core";
 import type { CallbackPlan, CallbackReading } from "../brain/brain.js";
 import { CALLBACK_LINES } from "./callback-lines.js";
-import { isVoicemail, soundsRecorded } from "./voicemail.js";
+import { isVoicemail, saysYes, soundsRecorded } from "./voicemail.js";
 
 export interface CallbackResult {
   outcome: CallbackOutcome;
@@ -43,12 +43,15 @@ export class CallbackFlow {
       this.mayBeRecording = true;
       return { say: this.plan.spokenPlan, ends: false };
     }
-    if (soundsRecorded(words)) return this.handleDoubt(words, lang);
+    // Someone can say yes and mention a message in one breath. Anything short of a yes stays in doubt.
+    const isDoubtful = soundsRecorded(words);
+    if (isDoubtful && (this.askedForBetterTime || !saysYes(words))) return this.handleDoubt(words, lang);
     if (this.askedForBetterTime) {
       this.result = { outcome: "cannot_make_it", customerReply: words };
       return { say: lines.passOn(owner), ends: true };
     }
     const { outcome } = await this.read(words, lang);
+    if (isDoubtful && outcome !== "agreed") return this.handleDoubt(words, lang);
     if (outcome === "unclear") return this.handleUnclear(words, lang);
     this.result = { outcome, customerReply: words };
     if (outcome === "agreed") return { say: lines.agreed(owner), ends: true };
