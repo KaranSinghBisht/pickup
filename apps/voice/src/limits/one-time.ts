@@ -27,6 +27,12 @@ export class OneTimeTokens<T> {
     return entry && entry.expiresAt > this.now() ? entry.value : null;
   }
 
+  /** Looks without using the token up. */
+  peek(token: string): T | null {
+    const entry = this.entries.get(token);
+    return entry && entry.expiresAt > this.now() ? entry.value : null;
+  }
+
   private dropExpired() {
     for (const [token, entry] of this.entries) if (entry.expiresAt <= this.now()) this.entries.delete(token);
   }

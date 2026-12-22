@@ -1,0 +1,134 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { isVoicemail } from "../src/call/voicemail.js";
+import { newCall } from "../src/call/record.js";
+import { MemoryStore } from "../src/store/memory.js";
+import { testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
+import { business, profile, startLine, waitFor } from "./helpers.js";
+import { CALLER, pathOf, relay, ticketIn, webhook } from "./twilio-helpers.js";
+
+const GREETINGS = [
+  "Hi, you've reached Dana. I can't come to the phone right now, so please leave a message after the tone.",
+  "You have reached the voicemail of 4 1 5 5 5 5 0 1 2 3.",
+  "Your call has been forwarded to an automated voice messaging system.",
+  "The person you are trying to reach is not available. At the tone, please record your message.",
+  "Leave your name and number and I'll get back to you.",
+  "The mailbox is full and cannot accept any messages at this time.",
+  "Hola, ahora no puedo atender tu llamada. Deja tu mensaje después de la señal.",
+  "Ha sido transferido al buzón de voz.",
+  "El número que usted marcó no está disponible.",
+  "आप जिस व्यक्ति से संपर्क करना चाहते हैं वह अभी उपलब्ध नहीं है।",
+  "कृपया बीप के बाद अपना संदेश छोड़ें।",
+];
+/** Things a person might well say, that a careless rule would throw away. */
+const PEOPLE = [
+  "Yes, that works",
+  "I'm not available right now, can you do Friday?",
+  "You've reached me at a bad time, call back at five",
+  "You've reached the wrong number",
+  "Can I leave a message for him?",
+  "He can leave me a voicemail if I miss him",
+  "Tell him to leave the key after the gate",
+  "No, the person I spoke to said Monday",
+  "Sí, que me deje un mensaje",
+  "No puedo el jueves, mejor el viernes",
+  "हाँ, ठीक है",
+  "गुरुवार को मैं घर पर उपलब्ध नहीं हूँ",
+  "उनसे कहिए मैसेज कर दें",
+];
+
+describe("telling a recorded greeting from a person", () => {
+  it.each(GREETINGS)("hears a machine in: %s", (words) => expect(isVoicemail(words)).toBe(true));
+  it.each(PEOPLE)("hears a person in: %s", (words) => expect(isVoicemail(words)).toBe(false));
+});
+
+describe("a greeting on a call back", () => {
+  async function phoneBack() {
+    const store = new MemoryStore();
+    const call = newCall({ id: "parent", business: business(), channel: "practice", brain: "script", now: new Date() });
+    const parent = {
+      ...call,
+      callerLanguage: "en" as const,
+      status: "ready" as const,
+      decision: { kind: "accept" as const, when: null, decidedAt: call.startedAt, status: "waiting" as const, outcome: null, customerReply: null, callbackCallId: null },
+    };
+    await store.saveCall(parent);
+    const line = await startLine({ store, start: { parent } });
+    return { line, decision: async () => (await store.getCall("parent"))?.decision };
+  }
+  const unanswered = { status: "failed", outcome: "no_answer", customerReply: null };
+
+  it("is never the customer's answer, and we hang up without another word", async () => {
+    const { line, decision } = await phoneBack();
+    const before = line.spoken();
+    await line.say(GREETINGS[0] ?? "");
+    await waitFor(async () => (await line.record()).status === "ready");
+    expect(await decision()).toMatchObject(unanswered);
+    expect(line.spoken()).toBe(before);
+    expect((await line.record()).transcript.at(-1)).toMatchObject({ who: "caller" });
+  });
+
+  it("is noticed even when its first words sounded like an answer", async () => {
+    const { line, decision } = await phoneBack();
+    await line.say("No, I can't");
+    await line.say("come to the phone, so leave a message after the beep");
+    await waitFor(async () => (await line.record()).status === "ready");
+    expect(await decision()).toMatchObject(unanswered);
+  });
+});
+
+describe("Twilio's machine detection", () => {
+  let current: TestApp | null = null;
+  afterEach(async () => {
+    await current?.app.close();
+    current = null;
+  });
+
+  async function phonedBack() {
+    const line = (current = await testApp({ ...TWILIO_ENV, CAP_CALL_MINUTES_PER_DAY: "9" }));
+    const owned = business({ id: "asha", profile: profile({ country: "US" }) });
+    await line.store.saveBusiness(owned);
+    const call = newCall({ id: "c1", business: owned, channel: "phone", brain: "script", callerNumber: CALLER, now: new Date() });
+    await line.store.saveCall({ ...call, callerLanguage: "en", status: "ready" });
+    await line.api("POST", "/api/calls/c1/decision", { kind: "call_back", when: null });
+    const [placed] = line.phone.placed;
+    if (!placed || !("webhook" in placed.onAnswer)) throw new Error("The call back didn't ask who answers");
+    const { webhook: url } = placed.onAnswer;
+    return {
+      line,
+      placed,
+      answeredBy: (AnsweredBy: string) => webhook(line, pathOf(url), { AnsweredBy }),
+      forged: () => webhook(line, pathOf(url), { AnsweredBy: "human" }, "forged"),
+      decision: async () => (await line.store.getCall("c1"))?.decision,
+    };
+  }
+
+  it.each(["machine_start", "fax"])("hangs up on %s and tells the owner nobody answered", async (who) => {
+    const { line, placed, answeredBy, decision } = await phonedBack();
+    const answer = await answeredBy(who);
+    expect(answer.body).toContain("<Hangup/>");
+    expect(answer.body).not.toContain("ConversationRelay");
+    expect(await decision()).toMatchObject({ status: "failed", outcome: "no_answer", customerReply: null });
+    // The minutes come back as usual, and the owner can try again.
+    await webhook(line, pathOf(placed.statusUrl), { CallStatus: "completed", CallDuration: "4" });
+    expect((await line.api("POST", "/api/calls/c1/decision", { kind: "call_back", when: null })).status).toBe(200);
+  });
+
+  it.each(["human", "unknown"])("connects %s, because a person must never be hung up on", async (who) => {
+    const { line, answeredBy, decision } = await phonedBack();
+    const { received } = await relay(line, ticketIn((await answeredBy(who)).body));
+    await waitFor(() => received.length >= 2);
+    expect(await decision()).toMatchObject({ status: "calling" });
+  });
+
+  it("only believes Twilio, and only about a call we placed", async () => {
+    const { line, forged } = await phonedBack();
+    expect((await forged()).statusCode).toBe(403);
+    expect((await webhook(line, "/twilio/answered?call=made-up", { AnsweredBy: "human" })).body).toContain("<Hangup/>");
+  });
+
+  it("isn't used when a visitor asks to be rung, so they don't wait in silence", async () => {
+    const line = (current = await testApp(TWILIO_ENV));
+    await line.api("POST", "/api/call-me", { number: CALLER });
+    expect(line.phone.placed[0]?.onAnswer).toHaveProperty("twiml");
+  });
+});

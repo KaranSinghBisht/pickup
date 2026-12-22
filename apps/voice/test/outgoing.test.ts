@@ -2,14 +2,20 @@ import { afterEach, describe, expect, it } from "vitest";
 import { newCall } from "../src/call/record.js";
 import type { OutgoingCall } from "../src/twilio/phone.js";
 import { today } from "../src/store/store.js";
-import { DEMO_NUMBER, PUBLIC_URL, testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
+import { DEMO_NUMBER, testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
 import { business, profile, waitFor } from "./helpers.js";
-import { CALLER, relay, ticketIn, webhook } from "./twilio-helpers.js";
+import { CALLER, pathOf, relay, ticketIn, webhook } from "./twilio-helpers.js";
 
 let current: TestApp | null = null;
 /** Twilio's report that a call we placed is over. */
 const over = (line: TestApp, placed: OutgoingCall | undefined, params: Record<string, string>) =>
-  webhook(line, (placed?.statusUrl ?? "").replace(PUBLIC_URL, ""), params);
+  webhook(line, pathOf(placed?.statusUrl ?? ""), params);
+/** Someone picks up. Gives the ticket their phone line would carry to us. */
+async function answer(line: TestApp, placed: OutgoingCall | undefined): Promise<string> {
+  if (!placed) throw new Error("No call was placed");
+  const { onAnswer } = placed;
+  return ticketIn("twiml" in onAnswer ? onAnswer.twiml : (await webhook(line, pathOf(onAnswer.webhook), { AnsweredBy: "human" })).body);
+}
 const start = async (env: Record<string, string> = {}) => (current = await testApp({ ...TWILIO_ENV, ...env }));
 afterEach(async () => {
   await current?.app.close();
@@ -88,7 +94,7 @@ describe("the minutes a call we place holds", () => {
     const line = await start();
     await callMe(line, 1);
     const [placed] = line.phone.placed;
-    const { socket, received } = await relay(line, ticketIn(placed?.twiml ?? ""));
+    const { socket, received } = await relay(line, await answer(line, placed));
     await waitFor(() => received.length > 0);
     await over(line, placed, { CallStatus: "completed", CallDuration: "42" });
     await over(line, placed, { CallStatus: "completed", CallDuration: "42" });
@@ -101,8 +107,9 @@ describe("the minutes a call we place holds", () => {
     const line = await start();
     await callMe(line, 1);
     const [placed] = line.phone.placed;
+    const ticket = await answer(line, placed);
     await over(line, placed, { CallStatus: "no-answer" });
-    const { socket } = await relay(line, ticketIn(placed?.twiml ?? ""));
+    const { socket } = await relay(line, ticket);
     await waitFor(() => socket.readyState === socket.CLOSED);
     expect(await line.store.listCalls("demo")).toEqual([]);
   });
@@ -133,7 +140,7 @@ describe("phoning a customer back", () => {
     expect((await decide(line)).body.decision).toMatchObject({ status: "calling" });
     const [placed] = line.phone.placed;
     expect(placed).toMatchObject({ to: CALLER });
-    const { socket, received } = await relay(line, ticketIn(placed?.twiml ?? ""));
+    const { socket, received } = await relay(line, await answer(line, placed));
     await waitFor(() => received.length >= 2);
     socket.send(JSON.stringify({ type: "prompt", voicePrompt: "Yes that's fine", lang: "en", last: true }));
     await waitFor(() => received.some((message) => message.type === "end"));

@@ -1,13 +1,14 @@
 import type { BusinessProfile, CallbackOutcome, LanguageCode } from "@pickup/core";
 import type { CallbackPlan, CallbackReading } from "../brain/brain.js";
 import { CALLBACK_LINES } from "./callback-lines.js";
+import { isVoicemail } from "./voicemail.js";
 
 export interface CallbackResult {
   outcome: CallbackOutcome;
   customerReply: string | null;
 }
 
-export type CallbackStep = { say: string; ends: boolean } | "reply";
+export type CallbackStep = { say: string; ends: boolean } | "reply" | "hang_up";
 
 const MAX_UNCLEAR = 3;
 
@@ -23,10 +24,14 @@ export class CallbackFlow {
     private readonly read: (words: string, lang: LanguageCode) => Promise<CallbackReading>,
   ) {}
 
-  /** The next fixed line, or "reply" to let the brain answer a question first. */
+  /** The next fixed line, "reply" to let the brain answer a question first, or "hang_up" on a recording. */
   async next(words: string, lang: LanguageCode): Promise<CallbackStep> {
     const lines = CALLBACK_LINES[lang];
     const owner = this.profile.ownerName;
+    if (isVoicemail(words)) {
+      this.result = { outcome: "no_answer", customerReply: null };
+      return "hang_up";
+    }
     if (this.askedForBetterTime) {
       this.result = { outcome: "cannot_make_it", customerReply: words };
       return { say: lines.passOn(owner), ends: true };

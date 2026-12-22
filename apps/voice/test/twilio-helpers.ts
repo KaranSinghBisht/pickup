@@ -18,6 +18,8 @@ export async function webhook({ app }: TestApp, path: string, params: Record<str
   });
 }
 
+export const pathOf = (url: string) => url.replace(PUBLIC_URL, "");
+
 export const ticketIn = (twiml: string) => /name="ticket" value="([0-9a-f]+)"/.exec(twiml)?.[1] ?? "";
 
 export interface Relay {

@@ -34,8 +34,12 @@ const BROWSER_TOKEN_SECONDS = 300;
 /** Longer than any call we place, so Twilio's report that it's over always finds it. */
 const PLACED_MS = 60 * 60 * 1000;
 
+/** Twilio's words for a voicemail or fax. It also says "human", or "unknown" when it can't tell. */
+const MACHINE = /^(?:machine|fax)/;
+
 /** A call we placed and haven't heard the end of. */
 interface Placed {
+  business: Business;
   ticketId: string;
   parentId: string | null;
   admission: Admission;
@@ -94,6 +98,15 @@ export class PhoneLine {
     };
   }
 
+  /** Someone, or something, picked up a call back. Only people are worth talking to. */
+  async answered(placedId: string, answeredBy: string): Promise<string> {
+    const call = this.placed.peek(placedId);
+    if (!call) return hangupTwiml();
+    if (!MACHINE.test(answeredBy)) return this.twimlFor(call.business, call.ticketId);
+    if (call.parentId) await this.markUnanswered(call.parentId);
+    return hangupTwiml();
+  }
+
   /** Twilio says a call we placed is over, answered or not. */
   async ended(placedId: string, seconds: number): Promise<void> {
     const call = await this.release(placedId, seconds);
@@ -137,12 +150,16 @@ export class PhoneLine {
     const { phone, publicUrl, twilio } = this.deps;
     const { admission, parentId } = details;
     const ticketId = this.tickets.issue({ ...details, businessId: business.id });
-    const placedId = this.placed.issue({ ticketId, parentId, admission });
+    const placedId = this.placed.issue({ business, ticketId, parentId, admission });
+    // Checking for a machine means a few seconds of silence. A visitor who asked to be rung is there, so they skip it.
+    const onAnswer = parentId
+      ? { webhook: `${publicUrl}/twilio/answered?call=${placedId}` }
+      : { twiml: this.twimlFor(business, ticketId) };
     try {
       await phone.call({
         to,
         from: business.phoneNumber ?? twilio.demoNumber,
-        twiml: this.twimlFor(business, ticketId),
+        onAnswer,
         maxSeconds: admission.seconds,
         statusUrl: `${publicUrl}/twilio/status?call=${placedId}`,
       });

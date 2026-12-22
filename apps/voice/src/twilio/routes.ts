@@ -11,6 +11,7 @@ import { hangupTwiml } from "./twiml.js";
 
 const Incoming = z.object({ From: z.string().max(200), To: z.string().max(200).default("") });
 const PlacedQuery = z.object({ call: z.string().min(1).max(64) });
+const Answered = z.object({ AnsweredBy: z.string().max(50).default("unknown") });
 /** Seconds since the call was answered. A call nobody answered may leave it out. */
 const Ended = z.object({ CallDuration: z.coerce.number().min(0).catch(0) });
 
@@ -49,6 +50,11 @@ export function addTwilioRoutes(app: FastifyInstance, services: Services, line: 
   app.post("/twilio/voice", { preHandler: fromTwilio }, async (request, reply) => {
     const { From, To } = Incoming.parse(request.body);
     return reply.type("text/xml").send(await line.answer(From, To));
+  });
+
+  app.post("/twilio/answered", { preHandler: fromTwilio }, async (request, reply) => {
+    const { AnsweredBy } = Answered.parse(request.body);
+    return reply.type("text/xml").send(await line.answered(PlacedQuery.parse(request.query).call, AnsweredBy));
   });
 
   app.post("/twilio/status", { preHandler: fromTwilio }, async (request, reply) => {
