@@ -5,7 +5,9 @@ model request was part of it. Checked again Wed Dec 23 after the first real Clau
 low findings, fixed the same night. The re-check found four of them closed, two partly, and one that needs real Claude to
 confirm. A third look, at Deepgram and the callback rules, found one high (a flood of messages froze the voice server),
 three medium and four low. The reviewer re-checked those, and the smaller things it found after them, and confirmed them
-fixed. Its verdict: nothing it found should hold up a public demo with "call me" off. No real Twilio call was part of it.
+fixed. It then looked at hosting and at every way it could think of for one visitor to keep phone calls out or crash the
+server, and found several, all fixed and re-checked. Its verdict on commit `8dafc06`: nothing medium or worse is open for a
+public demo with "call me" off. Not part of it: a real Twilio call, the Docker image, and how Fly.io and Vercel behave.
 
 ## How the money is protected
 
