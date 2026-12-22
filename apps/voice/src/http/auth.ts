@@ -10,6 +10,9 @@ const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const FORWARDED = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "cf-connecting-ip"];
 
+/** In which our website passes on its visitor's address. */
+export const VISITOR_HEADER = "x-visitor-ip";
+
 const digest = (text: string) => createHash("sha256").update(text).digest();
 
 /**
@@ -52,6 +55,6 @@ const OwnerId = z.uuid();
 export function visitorOf(request: FastifyRequest): Visitor {
   const owner = OwnerId.safeParse(request.headers["x-owner-id"]);
   if (!owner.success) throw new AppError("no_owner", 401, "Reload the page and try again.");
-  const ip = request.headers["x-visitor-ip"];
+  const ip = request.headers[VISITOR_HEADER];
   return { ownerId: owner.data, ip: typeof ip === "string" && isIP(ip) ? ip : null };
 }

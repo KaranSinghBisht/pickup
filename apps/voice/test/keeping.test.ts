@@ -65,7 +65,7 @@ describe("the most businesses we keep", () => {
 
 describe("the most calls we keep", () => {
   it("drops the oldest practice call first, and a customer's call only when there's no other", async () => {
-    const store = new MemoryStore(3);
+    const store = new MemoryStore({ number: 3 });
     await store.saveCall(called("customer", "a", 9, { channel: "phone" }));
     await store.saveCall(called("old", "a", 5));
     await store.saveCall(called("newer", "b", 4));
@@ -77,28 +77,28 @@ describe("the most calls we keep", () => {
   });
 
   it("takes from whoever has the most, so a flood can't push out other owners' messages", async () => {
-    const store = new MemoryStore(4);
+    const store = new MemoryStore({ number: 4 });
     await store.saveCall(called("someone else's message", "b", 20));
     for (const index of [1, 2, 3, 4, 5]) await store.saveCall(called(`flood ${index}`, "a", 1 - index / 10));
     expect(await callsLeft(store, ["someone else's message", "flood 1", "flood 2", "flood 3", "flood 4", "flood 5"])).toEqual(["someone else's message", "flood 3", "flood 4", "flood 5"]);
   });
 
   it("counts each visitor to the demo apart", async () => {
-    const store = new MemoryStore(3);
+    const store = new MemoryStore({ number: 3 });
     await store.saveCall(called("quiet visitor", DEMO_BUSINESS_ID, 9, { visitorId: "quiet" }));
     for (const index of [1, 2, 3]) await store.saveCall(called(`busy ${index}`, DEMO_BUSINESS_ID, 1 - index / 10, { visitorId: "busy" }));
     expect(await callsLeft(store, ["quiet visitor", "busy 1", "busy 2", "busy 3"])).toEqual(["quiet visitor", "busy 2", "busy 3"]);
   });
 
   it("drops tries of the shared demo before an owner's practice calls, even from many visitors", async () => {
-    const store = new MemoryStore(6);
+    const store = new MemoryStore({ number: 6 });
     for (const index of [1, 2, 3]) await store.saveCall(called(`owner ${index}`, "a", 9 - index));
     for (const index of [1, 2, 3, 4, 5, 6]) await store.saveCall(called(`try ${index}`, DEMO_BUSINESS_ID, 1 - index / 10, { visitorId: `v${index}` }));
     expect(await callsLeft(store, ["owner 1", "owner 2", "owner 3", "try 3", "try 4"])).toEqual(["owner 1", "owner 2", "owner 3", "try 4"]);
   });
 
   it("never drops a call in progress, or one whose customer is being phoned", async () => {
-    const store = new MemoryStore(3);
+    const store = new MemoryStore({ number: 3 });
     const decision = { kind: "accept", when: null, decidedAt: "", outcome: null, customerReply: null, callbackCallId: null } as const;
     await store.saveCall(called("live", "a", 9, { status: "live" }));
     await store.saveCall(called("writing", "a", 9, { status: "summarising" }));
@@ -107,8 +107,25 @@ describe("the most calls we keep", () => {
     expect(await callsLeft(store, ["live", "writing", "phoning", "new"])).toEqual(["live", "writing", "phoning", "new"]);
   });
 
+  it("counts their size too, so endless talkers can't fill the disk or push out a customer's message", async () => {
+    const store = new MemoryStore({ bytes: 50_000 });
+    const endless = [{ id: "1", who: "caller", text: "x".repeat(10_000), lang: "en", at: "" }] as unknown as CallRecord["transcript"];
+    await store.saveCall(called("customer", "b", 20, { channel: "phone" }));
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8]) await store.saveCall(called(`endless ${index}`, "a", 1 - index / 10, { transcript: endless }));
+    const left = await callsLeft(store, ["customer", ...[1, 2, 3, 4, 5, 6, 7, 8].map((index) => `endless ${index}`)]);
+    expect(left).toEqual(["customer", "endless 4", "endless 5", "endless 6", "endless 7", "endless 8"]);
+  });
+
+  it("lists them without the conversation, which only the call's own page needs", async () => {
+    const store = new MemoryStore();
+    const transcript = [{ id: "1", who: "caller", text: "Hello", lang: "en", at: "" }] as unknown as CallRecord["transcript"];
+    await store.saveCall(called("one", "a", 1, { transcript }));
+    expect((await store.listCalls("a"))[0]).toMatchObject({ id: "one", transcript: [] });
+    expect((await store.getCall("one"))?.transcript).toEqual(transcript);
+  });
+
   it("drops nothing when a call we already have changes", async () => {
-    const store = new MemoryStore(2);
+    const store = new MemoryStore({ number: 2 });
     await store.saveCall(called("one", "a", 2));
     await store.saveCall(called("two", "a", 1));
     await store.saveCall(called("two", "a", 1, { endReason: "completed" }));

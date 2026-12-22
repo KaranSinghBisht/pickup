@@ -110,6 +110,15 @@ describe("calls per number", () => {
   });
 });
 
+describe("callers who hide their number", () => {
+  it("leave minutes for everyone else, because one person could be all of them", async () => {
+    const { limits } = limited({ CAP_CALL_MINUTES_PER_DAY: "30", CAP_CALL_SECONDS: "300" });
+    for (let index = 0; index < 4; index += 1) await limits.settle(await connected(limits, "incoming", null), 300);
+    await expect(limits.admitCall("incoming", null)).rejects.toMatchObject({ code: "daily_limit" });
+    expect((await connected(limits, "incoming", CALLER)).seconds).toBe(300);
+  });
+});
+
 describe("practice places", () => {
   it("counts one home's IPv6 addresses together", () => {
     const places = new PracticePlaces();

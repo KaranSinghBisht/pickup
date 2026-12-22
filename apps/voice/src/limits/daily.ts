@@ -15,8 +15,8 @@ const HIDDEN_NUMBER = "hidden";
 /** They're many people, so together they get as many calls as this many numbers. */
 const HIDDEN_CALLERS = 10;
 
-/** Who starts a call: someone ringing us, us ringing someone, or a visitor in their browser. */
-export type CallSource = "incoming" | "outgoing" | "browser";
+/** Who starts a call: someone ringing us, with or without showing their number, us ringing someone, or a visitor in their browser. */
+export type CallSource = "incoming" | "hidden" | "outgoing" | "browser";
 /** What a request to the model is for. Anyone on the website can cause all but the phone calls. */
 export type SpendingFor = CallRecord["channel"] | "draft";
 
@@ -54,7 +54,9 @@ export class DailyLimits {
 
   /** Lets a call in, or explains that today's minutes or this number's calls are used up. */
   async admitCall(source: CallSource, number: string | null): Promise<Admission> {
-    const admission = this.hold(source, (await this.store.usage(this.day())).callSeconds);
+    // Nobody can tell hidden callers apart, so one of them could use up the day. Together they leave minutes for the rest.
+    const kind = source === "incoming" && number === null ? "hidden" : source;
+    const admission = this.hold(kind, (await this.store.usage(this.day())).callSeconds);
     // Browser calls have no number. Each visitor has hourly limits instead.
     if (source === "browser") return admission;
     // Our calls to a number are counted apart, so missed call backs never stop a customer ringing in.

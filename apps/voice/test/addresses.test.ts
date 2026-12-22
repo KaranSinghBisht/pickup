@@ -40,7 +40,16 @@ describe("requests from one address", () => {
     expect(await refusals(line, 150, "/api/businesses", (index) => ({ [HEADER]: FIRST, authorization: `Bearer guess-${index}` }))).toBe(30);
   });
 
-  it("aren't limited for our own website, which speaks for every visitor", async () => {
+  it("are limited for each visitor of our own website", async () => {
+    const line = await testApp(ENV);
+    const from = (visitor: string) => ({ [HEADER]: FIRST, authorization: `Bearer ${API_TOKEN}`, "x-visitor-ip": visitor });
+    let refused = 0;
+    for (let index = 0; index < 300; index += 1) refused += (await get(line, "/health", from(SECOND))) === 429 ? 1 : 0;
+    expect(refused).toBe(60);
+    expect(await get(line, "/health", from("198.51.100.3"))).toBe(200);
+  });
+
+  it("aren't limited for our own website itself, which speaks for every visitor", async () => {
     const line = await testApp(ENV);
     expect(await refusals(line, 300, "/health", () => ({ [HEADER]: FIRST, authorization: `Bearer ${API_TOKEN}` }))).toBe(0);
   });
@@ -96,7 +105,7 @@ describe("open lines from one address", () => {
 async function raw(port: number, lines: string[]) {
   const socket = connect(port, "127.0.0.1");
   cleanUp.push(() => socket.destroy());
-  const state = { closed: false, answers: 0 };
+  const state = { closed: false, answers: 0, hangUp: () => void socket.destroy() };
   socket.on("error", () => undefined).on("close", () => (state.closed = true)).on("data", () => (state.answers += 1));
   await new Promise<void>((resolve) => socket.once("connect", resolve));
   socket.write(`${lines.join("\r\n")}\r\n\r\n`);
@@ -129,6 +138,19 @@ describe("requests that take up room", () => {
     }
     const open = await new Promise<number>((resolve) => app.server.getConnections((_error, count) => resolve(count)));
     expect(open).toBe(0);
+  });
+
+  it("are few at once for each visitor of our own website, and make room again", async () => {
+    const { port } = await listening();
+    const from = (visitor: string) => [`Fly-Client-IP: ${FIRST}`, `Authorization: Bearer ${API_TOKEN}`, `X-Visitor-IP: ${visitor}`, "Host: a"];
+    const unfinished = ["POST /api/practice HTTP/1.1", ...from(SECOND), "Content-Type: application/json", "Content-Length: 100"];
+    const status = async (visitor: string) =>
+      (await fetch(`http://127.0.0.1:${port}/health`, { headers: Object.fromEntries(from(visitor).slice(0, 3).map((line) => line.split(": ") as [string, string])) })).status;
+    const held = await Promise.all(Array.from({ length: 12 }, () => raw(port, unfinished)));
+    await expect.poll(() => status(SECOND)).toBe(429);
+    expect(await status("198.51.100.3")).toBe(200);
+    held.forEach(({ hangUp }) => hangUp());
+    await expect.poll(() => status(SECOND)).toBe(200);
   });
 
   it("are dropped when they never finish, and open lines stay", async () => {

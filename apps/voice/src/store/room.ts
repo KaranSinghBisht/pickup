@@ -43,12 +43,22 @@ function droppable(calls: CallRecord[]): CallRecord[] {
   return [demo, practice].find((group) => group.length > 0) ?? calls;
 }
 
+export interface MostCalls {
+  number: number;
+  bytes: number;
+}
+
+const sizeOf = (call: CallRecord) => Buffer.byteLength(JSON.stringify(call));
+
 /** Makes room for one more call. */
-export function makeRoomForCall(data: Snapshot, mostCalls: number): void {
-  while (Object.keys(data.calls).length >= mostCalls) {
+export function makeRoomForCall(data: Snapshot, most: MostCalls): void {
+  const sizes = new Map(Object.values(data.calls).map((call) => [call.id, sizeOf(call)]));
+  let bytes = [...sizes.values()].reduce((total, size) => total + size, 0);
+  while (Object.keys(data.calls).length >= most.number || bytes >= most.bytes) {
     const finished = Object.values(data.calls).filter((call) => !isUnfinished(call));
     const dropped = nextToDrop(droppable(finished));
     if (!dropped) return;
+    bytes -= sizes.get(dropped.id) ?? 0;
     delete data.calls[dropped.id];
   }
 }

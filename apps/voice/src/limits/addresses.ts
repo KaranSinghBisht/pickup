@@ -2,7 +2,7 @@ import { isIP } from "node:net";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Config } from "../config.js";
 import { AppError } from "../errors.js";
-import { hasToken } from "../http/auth.js";
+import { hasToken, VISITOR_HEADER } from "../http/auth.js";
 import { Slots } from "./slots.js";
 import { networkOf } from "./visitors.js";
 import { SlidingWindow } from "./window.js";
@@ -15,6 +15,10 @@ const REQUESTS = 120;
  * have two addresses, IPv4 and IPv6, and both together must stay well under the host's limit on connections.
  */
 const PHONE_REQUESTS = 300;
+/** What our website may ask on behalf of one visitor. A message page that's waiting asks up to about 90 times a minute. */
+const PAGE_REQUESTS = 240;
+const PAGE_REQUESTS_AT_ONCE = 12;
+const PAGE_REQUESTS_AT_ONCE_OVERALL = 200;
 const OPEN_LINES = 12;
 const OPEN_LINES_OVERALL = 200;
 
@@ -33,7 +37,7 @@ function addressOf(request: FastifyRequest, header: string): string | null {
 /**
  * Limits what one address can ask of this server. It needs a header that the host
  * in front of us sets itself, because a header the visitor can write limits nobody.
- * Our own website is left out: it carries the token, and has its own limits per visitor.
+ * Our own website carries the token and asks on behalf of its visitors, so those count by the address it passes on.
  */
 export function limitAddresses(app: FastifyInstance, config: Config): void {
   const { clientIpHeader: header } = config;
@@ -41,12 +45,22 @@ export function limitAddresses(app: FastifyInstance, config: Config): void {
   const requests = new SlidingWindow(REQUESTS, MINUTE);
   const phoneRequests = new SlidingWindow(PHONE_REQUESTS, MINUTE);
   const lines = new Slots(OPEN_LINES, OPEN_LINES_OVERALL);
+  const pages = new SlidingWindow(PAGE_REQUESTS, MINUTE);
+  const pagesAtOnce = new Slots(PAGE_REQUESTS_AT_ONCE, PAGE_REQUESTS_AT_ONCE_OVERALL);
 
   app.addHook("onRequest", async (request, reply) => {
     const address = addressOf(request, header);
-    if (address === null || hasToken(request, config)) return;
+    if (address === null) return;
     // An answered request, even a refused one, would otherwise hold its connection for over a minute.
     reply.header("connection", "close");
+    if (hasToken(request, config)) {
+      const visitor = addressOf(request, VISITOR_HEADER);
+      if (visitor === null) return;
+      const finish = pages.take(visitor) ? pagesAtOnce.take(visitor) : null;
+      if (!finish) throw tooMany();
+      reply.raw.once("close", finish);
+      return;
+    }
     // Lines from Twilio are signed, which is checked before they open.
     const isPhone = request.routeOptions.url?.startsWith("/twilio/") ?? false;
     if (!(isPhone ? phoneRequests : requests).take(address)) throw tooMany();

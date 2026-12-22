@@ -29,6 +29,7 @@ export interface Store {
   /** Calls a restart cut short: still live, being written up, or phoning back. */
   listUnfinishedCalls(): Promise<CallRecord[]>;
   /** Newest first. */
+  /** Newest first, without what was said: copying every conversation for every reader would stop the server. */
   listCalls(businessId: string): Promise<CallRecord[]>;
   /** A new call can push out the oldest finished one, because only so many are kept. */
   saveCall(call: CallRecord): Promise<void>;

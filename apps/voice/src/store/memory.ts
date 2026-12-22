@@ -1,5 +1,5 @@
 import type { Business, CallRecord } from "@pickup/core";
-import { dropUntouched, isUnfinished, makeRoomForCall } from "./room.js";
+import { dropUntouched, isUnfinished, makeRoomForCall, type MostCalls } from "./room.js";
 import { emptyUsage, type Added, type Store, type Usage, type UsageChange } from "./store.js";
 
 export interface Snapshot {
@@ -9,14 +9,21 @@ export interface Snapshot {
 }
 
 const DAYS_OF_USAGE = 7;
-/** Every change rewrites the whole file, so it has to stay small. */
-const MOST_CALLS = 2_000;
+/**
+ * Every change rewrites the whole file, so it has to stay small. A normal call takes about 2 KB, but
+ * a caller who never stops talking can fill 100 KB, so the size counts as well as the number.
+ */
+const MOST_CALLS: MostCalls = { number: 2_000, bytes: 5_000_000 };
 
 /** Keeps everything in memory. The file store adds saving to disk. */
 export class MemoryStore implements Store {
   protected data: Snapshot = { businesses: {}, calls: {}, usage: {} };
 
-  constructor(private readonly mostCalls = MOST_CALLS) {}
+  private readonly most: MostCalls;
+
+  constructor(most: Partial<MostCalls> = {}) {
+    this.most = { ...MOST_CALLS, ...most };
+  }
 
   /** Called after every change; resolves when the change is safe. */
   protected async persist(): Promise<void> {}
@@ -63,11 +70,12 @@ export class MemoryStore implements Store {
 
   async listCalls(businessId: string) {
     const calls = Object.values(this.data.calls).filter((call) => call.businessId === businessId);
-    return structuredClone(calls.sort((a, b) => b.startedAt.localeCompare(a.startedAt)));
+    calls.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    return structuredClone(calls.map((call) => ({ ...call, transcript: [], rules: [] })));
   }
 
   async saveCall(call: CallRecord) {
-    if (!this.data.calls[call.id]) makeRoomForCall(this.data, this.mostCalls);
+    if (!this.data.calls[call.id]) makeRoomForCall(this.data, this.most);
     this.data.calls[call.id] = structuredClone(call);
     await this.persist();
   }
