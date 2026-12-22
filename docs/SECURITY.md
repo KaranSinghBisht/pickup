@@ -4,9 +4,8 @@ Reviewed Tue Dec 22, 2026 by a separate agent, which tried attacks against fakes
 model request was part of it. Checked again Wed Dec 23 after the first real Claude conversations: three medium and four
 low findings, fixed the same night. The re-check found four of them closed, two partly, and one that needs real Claude to
 confirm. A third look, at Deepgram and the callback rules, found one high (a flood of messages froze the voice server),
-three medium and four low. The reviewer re-checked those and confirmed them fixed. It then found one medium (more
-wordings of a promise or wrong time) and two low (messages in many pieces, listening that outlived a call), now fixed
-and tested by the author.
+three medium and four low. The reviewer re-checked those, and the smaller things it found after them, and confirmed them
+fixed. Its verdict: nothing it found should hold up a public demo with "call me" off. No real Twilio call was part of it.
 
 ## How the money is protected
 
@@ -48,6 +47,8 @@ and tested by the author.
 - Every connection has one limit (`apps/voice/src/limits/sockets.ts`), and one that breaks a rule is cut in a second.
 - Nothing here limits how many connections one address opens, or a flood of ordinary web requests. The host in front of
   the voice server has to do that.
+- On a callback, "tomorrow at 3:30" is replaced by the owner's own wording even when it's right, because the rule doesn't
+  know today's date. The customer still hears the correct time.
 - Telling a recording from a person is a guess. When unsure, the owner is told so and can have the customer
   called again, within the daily limit for one number.
 - The price and promise rules are word patterns. They blocked every lie in our tests, which we wrote ourselves; new
