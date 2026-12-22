@@ -1,32 +1,30 @@
+/** What a phone network says about a number. Without it, "the number you dialed" may well be a person talking. */
+const UNREACHABLE = "(?:not (?:in service|available|reachable|answering)|unavailable|switched off|disconnected)";
+const SIN_SERVICIO = "(?:no (?:está|se encuentra) disponible|no existe|está apagado|fuera de servicio)";
+const BAND_HAI = "(?:उपलब्ध नहीं|स्विच ऑफ|बंद है|पहुँच से बाहर|पहुंच से बाहर|कवरेज)";
+
 /**
- * Things recorded greetings say and people answering a call hardly ever do.
- * "I'm not available" and "leave me a message" stay out, because customers say those too.
+ * Only things a person on the phone has no reason to say. "You've reached Smith
+ * Dental" and "I can't take your call" stay out, because people answer that way.
  */
-const GREETINGS: readonly RegExp[] = [
+const RECORDINGS: readonly RegExp[] = [
   /\b(?:after|at) the (?:tone|beep)\b/,
-  /\byou(?:'ve| have) reached (?!me\b|(?:the |a )?(?:wrong|right)\b)/,
-  /\b(?:can't|cannot|can not|unable to) (?:come to|get to|answer) the phone\b/,
-  /\b(?:can't|cannot|can not|unable to) (?:take|answer) your call\b/,
-  /\bleave (?:your|a) name and\b/,
-  /\bplease (?:leave|record) (?:a|your) (?:\w+ )?message\b/,
-  /\b(?:person|party|customer|subscriber|number) you (?:are (?:calling|trying to (?:reach|call))|have (?:dialed|dialled|called)|dialed|dialled)\b/,
-  /\bforwarded to (?:an? )?(?:automat\w+ )?(?:voice|answering)/,
-  /\bmailbox (?:is full|is not set up|has not been set up|belonging to)\b/,
+  /\breached the voice ?mail(?:box)? (?:of|for)\b/,
+  /\bforwarded to (?:an? )?(?:automat\w+ )?voice ?(?:mail|messag)/,
+  /\bmailbox (?:is full|is not set up|has not been set up)\b/,
+  new RegExp(`\\b(?:number|subscriber|customer|person) you (?:have |are )?(?:dialed|dialled|calling|trying to (?:reach|call)) (?:is|has been) (?:currently )?${UNREACHABLE}`),
   /(?:después de|tras|al (?:oír|escuchar)) (?:la señal|el tono|el pitido)/,
   /después del (?:tono|pitido)/,
-  /dej[ea] (?:su|tu) (?:mensaje|nombre)/,
-  /no (?:puedo|podemos) (?:atender|contestar|responder) (?:a )?(?:su|tu) llamada/,
   /(?:transferid[oa]|desviad[oa]) al buzón/,
-  /buzón de voz de /,
-  /(?:persona|número|cliente) (?:a la |al |a quien )?que (?:usted )?(?:ha marcado|marcó|está llamando|llamó)/,
-  /(?:बीप|टोन|संकेत) (?:के|होने के|की आवाज़ के) बाद/,
-  /आप जिस (?:व्यक्ति|नंबर|ग्राहक|उपभोक्ता|सब्सक्राइबर)/,
-  /जिस (?:व्यक्ति|नंबर|ग्राहक|उपभोक्ता|सब्सक्राइबर) (?:से|को|पर) आप/,
-  /अपना (?:संदेश|मैसेज) (?:छोड़|रिकॉर्ड)/,
-];
+  /buzón (?:de voz )?está lleno/,
+  new RegExp(`(?:número|cliente|abonado) (?:al )?que (?:usted )?(?:ha marcado|marcó|está llamando) ${SIN_SERVICIO}`),
+  /(?:बीप|टोन) के बाद/,
+  new RegExp(`आप जिस (?:व्यक्ति|नंबर|ग्राहक|उपभोक्ता|सब्सक्राइबर) .*${BAND_HAI}`),
+  /अपना (?:संदेश|मैसेज) रिकॉर्ड कर/,
+].map((pattern) => new RegExp(pattern.source.normalize("NFC"), "u"));
 
-/** True for words that come from a voicemail or network recording, not from a person. */
+/** True for words that can only come from a voicemail or network recording. When in doubt it's a person. */
 export function isVoicemail(words: string): boolean {
   const text = words.normalize("NFC").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ");
-  return GREETINGS.some((greeting) => greeting.test(text));
+  return RECORDINGS.some((recording) => recording.test(text));
 }

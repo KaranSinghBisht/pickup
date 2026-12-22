@@ -6,34 +6,48 @@ import { testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
 import { business, profile, startLine, waitFor } from "./helpers.js";
 import { CALLER, pathOf, relay, ticketIn, webhook } from "./twilio-helpers.js";
 
+/** Only words a recording says. A person on the phone has no reason to. */
 const GREETINGS = [
   "Hi, you've reached Dana. I can't come to the phone right now, so please leave a message after the tone.",
   "You have reached the voicemail of 4 1 5 5 5 5 0 1 2 3.",
   "Your call has been forwarded to an automated voice messaging system.",
   "The person you are trying to reach is not available. At the tone, please record your message.",
-  "Leave your name and number and I'll get back to you.",
   "The mailbox is full and cannot accept any messages at this time.",
+  "The number you have dialed is not in service.",
   "Hola, ahora no puedo atender tu llamada. Deja tu mensaje después de la señal.",
   "Ha sido transferido al buzón de voz.",
   "El número que usted marcó no está disponible.",
-  "आप जिस व्यक्ति से संपर्क करना चाहते हैं वह अभी उपलब्ध नहीं है।",
+  "आप जिस नंबर पर कॉल कर रहे हैं वह अभी स्विच ऑफ है।",
   "कृपया बीप के बाद अपना संदेश छोड़ें।",
 ];
-/** Things a person might well say, that a careless rule would throw away. */
+/** Things people say. Hanging up on one of them is worse than talking to a machine. */
 const PEOPLE = [
+  "Sí, soy la persona que llamó",
+  "¿Me deja su nombre?",
+  "I can't take your call right now, I'm driving",
+  "You've reached Smith Dental, how can I help?",
+  "Please leave a message with my husband too",
   "Yes, that works",
   "I'm not available right now, can you do Friday?",
   "You've reached me at a bad time, call back at five",
   "You've reached the wrong number",
+  "I can't come to the phone for long, what is it?",
+  "Leave your name and number and I'll get back to you.",
   "Can I leave a message for him?",
   "He can leave me a voicemail if I miss him",
+  "My mailbox is by the gate, leave the bill there",
+  "The person you are trying to reach is my sister, hold on",
+  "The number you dialed is my work phone, but go ahead",
   "Tell him to leave the key after the gate",
-  "No, the person I spoke to said Monday",
   "Sí, que me deje un mensaje",
+  "Deje su mensaje conmigo y yo se lo doy",
+  "El número que marcó es el de mi esposa",
+  "No puedo atender su llamada ahora, estoy manejando",
   "No puedo el jueves, mejor el viernes",
   "हाँ, ठीक है",
   "गुरुवार को मैं घर पर उपलब्ध नहीं हूँ",
-  "उनसे कहिए मैसेज कर दें",
+  "आप जिस व्यक्ति से बात करना चाहते हैं वो मेरे भाई हैं",
+  "अपना संदेश छोड़ दीजिए, मैं बता दूँगी",
 ];
 
 describe("telling a recorded greeting from a person", () => {
@@ -42,7 +56,7 @@ describe("telling a recorded greeting from a person", () => {
 });
 
 describe("a greeting on a call back", () => {
-  async function phoneBack() {
+  async function phoneBack(speakingMs = () => 0) {
     const store = new MemoryStore();
     const call = newCall({ id: "parent", business: business(), channel: "practice", brain: "script", now: new Date() });
     const parent = {
@@ -52,28 +66,58 @@ describe("a greeting on a call back", () => {
       decision: { kind: "accept" as const, when: null, decidedAt: call.startedAt, status: "waiting" as const, outcome: null, customerReply: null, callbackCallId: null },
     };
     await store.saveCall(parent);
-    const line = await startLine({ store, start: { parent } });
+    const line = await startLine({ store, start: { parent }, speakingMs });
     return { line, decision: async () => (await store.getCall("parent"))?.decision };
   }
   const unanswered = { status: "failed", outcome: "no_answer", customerReply: null };
 
-  it("is never the customer's answer, and we hang up without another word", async () => {
+  it("is never the customer's answer, and we say goodbye before hanging up", async () => {
     const { line, decision } = await phoneBack();
-    const before = line.spoken();
+    const before = line.spoken().length;
     await line.say(GREETINGS[0] ?? "");
     await waitFor(async () => (await line.record()).status === "ready");
     expect(await decision()).toMatchObject(unanswered);
-    expect(line.spoken()).toBe(before);
-    expect((await line.record()).transcript.at(-1)).toMatchObject({ who: "caller" });
+    expect(line.spoken().slice(before)).toMatch(/recording.*Goodbye/);
   });
 
-  it("is noticed even when its first words sounded like an answer", async () => {
-    const { line, decision } = await phoneBack();
-    await line.say("No, I can't");
-    await line.say("come to the phone, so leave a message after the beep");
-    await waitFor(async () => (await line.record()).status === "ready");
-    expect(await decision()).toMatchObject(unanswered);
+  it("leaves room for a person to say they're there after all", async () => {
+    const { line, decision } = await phoneBack(() => 60_000);
+    await line.say(GREETINGS[0] ?? "");
+    await line.say("No, I'm here!");
+    expect(line.spoken().split("Is that okay?")).toHaveLength(3);
+    await line.say("Yes, that works");
+    expect(line.spoken()).toContain("I'll let Asha know");
+    await line.session.close();
+    expect(await decision()).toMatchObject({ status: "done", outcome: "agreed" });
   });
+
+  it("isn't blamed on a person who then says something we can't place", async () => {
+    const { line, decision } = await phoneBack(() => 60_000);
+    await line.say(GREETINGS[0] ?? "");
+    await line.say("Hang on, let me get a pen");
+    await line.session.close();
+    expect(await decision()).toMatchObject({ outcome: "unclear", customerReply: "Hang on, let me get a pen" });
+  });
+
+  it("is only looked for in the first thing we hear", async () => {
+    const { line, decision } = await phoneBack(() => 60_000);
+    await line.say("Hang on, let me get a pen");
+    await line.say("Do I leave him a message after the tone?");
+    await line.session.close();
+    expect(line.spoken()).not.toContain("recording");
+    expect(await decision()).toMatchObject({ outcome: "unclear" });
+  });
+
+  it.each(["Please leave a message with my husband too", "And leave him a message after the tone"])(
+    "never replaces an answer the customer already gave (%s)",
+    async (afterwards) => {
+      const { line, decision } = await phoneBack(() => 60_000);
+      await line.say("Yes, that works");
+      await line.say(afterwards);
+      await line.session.close();
+      expect(await decision()).toMatchObject({ status: "done", outcome: "agreed", customerReply: "Yes, that works" });
+    },
+  );
 });
 
 describe("Twilio's machine detection", () => {

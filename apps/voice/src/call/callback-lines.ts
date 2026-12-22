@@ -7,6 +7,8 @@ interface CallbackLines {
   agreed(owner: string): string;
   whenInstead: string;
   passOn(owner: string): string;
+  /** Said to what sounds like voicemail. A person who hears it can still speak up. */
+  recording: string;
 }
 
 /** Fixed lines for phoning a customer back. Hindi avoids assuming the owner's gender. */
@@ -26,6 +28,7 @@ export const CALLBACK_LINES: Record<LanguageCode, CallbackLines> = {
     agreed: (owner) => `Great, I'll let ${owner} know. Goodbye.`,
     whenInstead: "No problem. When would suit you better?",
     passOn: (owner) => `Thank you, I'll pass that on to ${owner}. Goodbye.`,
+    recording: "It sounds like I've reached a recording, so I'll hang up now. Goodbye.",
   },
   hi: {
     hello: (business, owner, job) =>
@@ -42,6 +45,7 @@ export const CALLBACK_LINES: Record<LanguageCode, CallbackLines> = {
     agreed: (owner) => `बढ़िया, ${owner} को बता दिया जाएगा। नमस्ते।`,
     whenInstead: "कोई बात नहीं। आपके लिए कौन सा समय ठीक रहेगा?",
     passOn: (owner) => `धन्यवाद, यह बात ${owner} तक पहुँचा दी जाएगी। नमस्ते।`,
+    recording: "लगता है यह रिकॉर्ड किया हुआ संदेश है, इसलिए यह कॉल अब ख़त्म की जा रही है। नमस्ते।",
   },
   es: {
     hello: (business, owner, job) =>
@@ -58,6 +62,7 @@ export const CALLBACK_LINES: Record<LanguageCode, CallbackLines> = {
     agreed: (owner) => `Perfecto, le aviso a ${owner}. Adiós.`,
     whenInstead: "No hay problema. ¿Cuándo le vendría mejor?",
     passOn: (owner) => `Gracias, se lo paso a ${owner}. Adiós.`,
+    recording: "Parece que es una grabación, así que voy a colgar. Adiós.",
   },
 };
 

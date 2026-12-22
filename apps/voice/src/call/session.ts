@@ -139,7 +139,6 @@ export class CallSession {
     const { callback } = this.options;
     const step = callback ? await callback.flow.next(words, this.lang) : "reply";
     if (this.ended || this.closing) return;
-    if (step === "hang_up") return this.endAfter("", "completed", true);
     if (step === "reply") await this.reply(receivedAt);
     else this.sayAndMaybeEnd(step.say, step.ends);
     await this.save();

@@ -8,7 +8,7 @@ export interface CallbackResult {
   customerReply: string | null;
 }
 
-export type CallbackStep = { say: string; ends: boolean } | "reply" | "hang_up";
+export type CallbackStep = { say: string; ends: boolean } | "reply";
 
 const MAX_UNCLEAR = 3;
 
@@ -17,6 +17,7 @@ export class CallbackFlow {
   private result: CallbackResult | null = null;
   private askedForBetterTime = false;
   private unclear = 0;
+  private hasHeardWords = false;
 
   constructor(
     readonly plan: CallbackPlan,
@@ -24,13 +25,20 @@ export class CallbackFlow {
     private readonly read: (words: string, lang: LanguageCode) => Promise<CallbackReading>,
   ) {}
 
-  /** The next fixed line, "reply" to let the brain answer a question first, or "hang_up" on a recording. */
+  /** The next fixed line, or "reply" to let the brain answer a question first. */
   async next(words: string, lang: LanguageCode): Promise<CallbackStep> {
     const lines = CALLBACK_LINES[lang];
     const owner = this.profile.ownerName;
-    if (isVoicemail(words)) {
+    const isFirst = !this.hasHeardWords;
+    this.hasHeardWords = true;
+    if (isFirst && isVoicemail(words)) {
       this.result = { outcome: "no_answer", customerReply: null };
-      return "hang_up";
+      return { say: lines.recording, ends: true };
+    }
+    if (this.result?.outcome === "no_answer") {
+      // Someone spoke up after all. "No, I'm here!" isn't a no to the plan, so ask again.
+      this.result = null;
+      return { say: this.plan.spokenPlan, ends: false };
     }
     if (this.askedForBetterTime) {
       this.result = { outcome: "cannot_make_it", customerReply: words };
