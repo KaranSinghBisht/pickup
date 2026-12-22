@@ -19,6 +19,8 @@ export interface Store {
   findBusinessByNumber(number: string): Promise<Business | null>;
   listBusinesses(ownerId: string): Promise<Business[]>;
   saveBusiness(business: Business): Promise<void>;
+  /** Saves a new business, or returns false if its owner already has the most allowed. Checks and saves in one step. */
+  addBusiness(business: Business, mostPerOwner: number): Promise<boolean>;
   getCall(id: string): Promise<CallRecord | null>;
   /** Calls a restart cut short: still live, being written up, or phoning back. */
   listUnfinishedCalls(): Promise<CallRecord[]>;

@@ -34,6 +34,13 @@ export class MemoryStore implements Store {
     await this.persist();
   }
 
+  async addBusiness(business: Business, mostPerOwner: number) {
+    const owned = Object.values(this.data.businesses).filter(({ ownerId }) => ownerId === business.ownerId);
+    if (owned.length >= mostPerOwner) return false;
+    await this.saveBusiness(business);
+    return true;
+  }
+
   async getCall(id: string) {
     return copy(this.data.calls[id]);
   }

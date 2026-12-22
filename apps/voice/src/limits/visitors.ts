@@ -16,6 +16,9 @@ export class VisitorLimits {
   private readonly phone = new SlidingWindow(5, HOUR);
   private readonly perIp = new SlidingWindow(60, HOUR);
   private readonly phonePerIp = new SlidingWindow(8, HOUR);
+  private readonly saves = new SlidingWindow(40, HOUR);
+  private readonly savesPerIp = new SlidingWindow(120, HOUR);
+  private readonly savesOverall = new SlidingWindow(1_000, HOUR);
 
   takePractice(visitor: Visitor) {
     this.require(this.practice.take(visitor.ownerId) && this.takeIp(visitor));
@@ -31,11 +34,17 @@ export class VisitorLimits {
     this.require(ipOk && this.phone.take(visitor.ownerId));
   }
 
+  /** Creating or changing a business. Every save writes to disk, and a visitor can become a new one for free. */
+  takeSave({ ownerId, ip }: Visitor) {
+    const isAllowed = this.saves.take(ownerId) && (ip === null || this.savesPerIp.take(ip)) && this.savesOverall.take("everyone");
+    this.require(isAllowed, "changes");
+  }
+
   private takeIp(visitor: Visitor) {
     return visitor.ip === null || this.perIp.take(visitor.ip);
   }
 
-  private require(allowed: boolean) {
-    if (!allowed) throw new AppError("too_many", 429, "That's a lot of calls in one hour. Please try again a little later.");
+  private require(allowed: boolean, what = "calls") {
+    if (!allowed) throw new AppError("too_many", 429, `That's a lot of ${what} in one hour. Please try again a little later.`);
   }
 }

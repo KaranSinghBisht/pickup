@@ -47,22 +47,23 @@ export function addBusinessRoutes(app: FastifyInstance, services: Services): voi
   app.get("/api/businesses", (request) => store.listBusinesses(visitorOf(request).ownerId));
 
   app.post("/api/businesses", async (request): Promise<Business> => {
-    const { ownerId } = visitorOf(request);
+    const visitor = countedVisitor(request, config);
     const profile = readProfile(request.body);
-    if ((await store.listBusinesses(ownerId)).length >= MAX_BUSINESSES) {
-      throw new AppError("too_many", 409, "You've set up as many businesses as we allow for now.");
-    }
+    visitors.takeSave(visitor);
     const at = now().toISOString();
+    const { ownerId } = visitor;
     const business: Business = { id: randomUUID(), ownerId, profile, phoneNumber: null, createdAt: at, updatedAt: at };
-    await store.saveBusiness(business);
-    return business;
+    if (await store.addBusiness(business, MAX_BUSINESSES)) return business;
+    throw new AppError("too_many", 409, "You've set up as many businesses as we allow for now.");
   });
 
   app.get<ById>("/api/businesses/:id", (request) => openBusiness(store, request.params.id, visitorOf(request).ownerId));
 
   app.put<ById>("/api/businesses/:id", async (request): Promise<Business> => {
-    const business = await ownedBusiness(store, request.params.id, visitorOf(request).ownerId);
+    const visitor = countedVisitor(request, config);
+    const business = await ownedBusiness(store, request.params.id, visitor.ownerId);
     const updated = { ...business, profile: readProfile(request.body), updatedAt: now().toISOString() };
+    visitors.takeSave(visitor);
     await store.saveBusiness(updated);
     return updated;
   });
