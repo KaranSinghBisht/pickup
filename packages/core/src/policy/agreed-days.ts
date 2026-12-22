@@ -29,7 +29,7 @@ const AGREED_DAYS = [
 
 const ELSEWHERE = wholeWords(
   "call(?:s|ed|ing|back)?|phone|ring|for you|suits you|by appointment|" +
-    "llam\\p{L}+|teléfono|anot\\p{L}+|(?:me|nos) dijo|" +
+    "llam\\p{L}+|teléfono|anot\\p{L}+|(?:me|nos) dijo|(?:diré|pasaré|comentaré) a \\p{L}+ que|" +
     "कॉल|फ़ोन|फोन|बात|आपके लिए|आपको",
 );
 

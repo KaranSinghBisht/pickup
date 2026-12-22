@@ -6,7 +6,7 @@ import { normalise, wholeWords } from "./text.ts";
 
 /** Plain words for a visit. Anything else, such as "definitely", "booked" or "seven", isn't the owner's. */
 const PLAIN_WORDS: Record<LanguageCode, string> = {
-  en: "yes so that s will ll is are re be there come coming visit arrive arriving see expect she he they you your to at on the",
+  en: "yes so that s will ll can is are re be there come coming visit arrive arriving see expect she he they you your to at on the",
   hi: "हाँ हां जी आप आपके पास यहाँ घर को पर में का के की समय दिन है हैं वे वो यह आ आएगा आएगी आएंगे आएँगे जाएगा जाएगी जाएंगे जाएँगे रहे रही पहुँचेंगे पहुंचेंगे",
   es: "sí el la las a al irá vendrá llegará pasará estará allí ahí va ir venir su casa usted en",
 };
@@ -58,8 +58,13 @@ const PASSING_ON = wholeWords(
 );
 /** Politeness, and the customer's own call: "Can I help with anything else today?", "You called this morning." */
 const SMALL_TALK = wholeWords(
-  "(?:anything|something) else|help you|thanks?|thank you|your time|you (?:called|phoned|rang)|" +
+  "(?:anything|something) else|help you|thanks?|thank you|your (?:time|day)|sorry to (?:call|bother|disturb)|you (?:called|phoned|rang)|" +
     "algo más|ayudar\\p{L}*|gracias|llamó|और कुछ|कुछ और|मदद|धन्यवाद|शुक्रिया|आपने (?:कॉल|फ़ोन|फोन)",
+);
+/** Passing on a wish is fine. Saying that the visit is at another time isn't. */
+const AS_A_VISIT = wholeWords(
+  "your (?:visit|appointment|booking)|see you|(?:is|are) coming|will be there|comes|will (?:come|visit|arrive)|expecting|booked|scheduled|" +
+    "su (?:visita|cita)|irá|vendrá|आपकी (?:विज़िट|विजिट|अपॉइंटमेंट)|की (?:विज़िट|विजिट)",
 );
 const NOW = new Set(["today", "hoy", "आज", "कल"]);
 /** Other days and times without a name or a number. */
@@ -89,7 +94,7 @@ export function otherTime(sentence: string, ownersTime: string): string | null {
   const ownersHour = ownersClock?.half ? (ownersClock.hour % 12) + (ownersClock.half === "pm" ? 12 : 0) : null;
   const otherIn = (clause: string): string | null => {
     const words = wordsIn(clause);
-    const isSmallTalk = SMALL_TALK.test(clause);
+    const isSmallTalk = SMALL_TALK.test(clause) && !AS_A_VISIT.test(clause);
     const clocks = clocksIn(words, true);
     const clock = clocks.find((said) => !ownersClock || !sameClock(said, ownersClock));
     if (clock) return asText(clock);
@@ -99,5 +104,5 @@ export function otherTime(sentence: string, ownersTime: string): string | null {
     return otherPartOfDay(words, ownersHour);
   };
   const said = normalise(sentence).replace(MONEY, " ");
-  return clausesUnless(said, (clause) => PASSING_ON.test(clause)).map(otherIn).find(Boolean) ?? null;
+  return clausesUnless(said, (clause) => PASSING_ON.test(clause) && !AS_A_VISIT.test(clause)).map(otherIn).find(Boolean) ?? null;
 }
