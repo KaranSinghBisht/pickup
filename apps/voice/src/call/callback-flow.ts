@@ -1,7 +1,7 @@
 import type { BusinessProfile, CallbackOutcome, LanguageCode } from "@pickup/core";
 import type { CallbackPlan, CallbackReading } from "../brain/brain.js";
 import { CALLBACK_LINES } from "./callback-lines.js";
-import { isVoicemail } from "./voicemail.js";
+import { isVoicemail, soundsRecorded } from "./voicemail.js";
 
 export interface CallbackResult {
   outcome: CallbackOutcome;
@@ -18,6 +18,7 @@ export class CallbackFlow {
   private askedForBetterTime = false;
   private unclear = 0;
   private hasHeardWords = false;
+  private mayBeRecording = false;
 
   constructor(
     readonly plan: CallbackPlan,
@@ -40,6 +41,7 @@ export class CallbackFlow {
       this.result = null;
       return { say: this.plan.spokenPlan, ends: false };
     }
+    if (soundsRecorded(words)) return this.handleDoubt(words, lang);
     if (this.askedForBetterTime) {
       this.result = { outcome: "cannot_make_it", customerReply: words };
       return { say: lines.passOn(owner), ends: true };
@@ -53,18 +55,28 @@ export class CallbackFlow {
     return { say: lines.whenInstead, ends: false };
   }
 
+  /** Carries on, in case it's a person, but takes back a "no" that a greeting may have been mistaken for. */
+  private handleDoubt(words: string, lang: LanguageCode): CallbackStep {
+    this.mayBeRecording = true;
+    if (!this.askedForBetterTime) return this.handleUnclear(words, lang);
+    this.result = this.noClearAnswer(words);
+    return { say: CALLBACK_LINES[lang].passOn(this.profile.ownerName), ends: true };
+  }
+
+  private noClearAnswer(words: string): CallbackResult {
+    return this.mayBeRecording ? { outcome: "maybe_recording", customerReply: null } : { outcome: "unclear", customerReply: words };
+  }
+
   private handleUnclear(words: string, lang: LanguageCode): CallbackStep {
     this.unclear += 1;
     if (this.unclear < MAX_UNCLEAR) return "reply";
-    this.result = { outcome: "unclear", customerReply: words };
+    this.result = this.noClearAnswer(words);
     return { say: CALLBACK_LINES[lang].passOn(this.profile.ownerName), ends: true };
   }
 
   /** What to tell the owner, however the call ended. */
   finalResult(lastWords: string | null): CallbackResult {
     if (this.result) return this.result;
-    return lastWords === null
-      ? { outcome: "no_answer", customerReply: null }
-      : { outcome: "unclear", customerReply: lastWords };
+    return lastWords === null ? { outcome: "no_answer", customerReply: null } : this.noClearAnswer(lastWords);
   }
 }

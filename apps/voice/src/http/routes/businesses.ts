@@ -49,7 +49,7 @@ export function addBusinessRoutes(app: FastifyInstance, services: Services): voi
   app.post("/api/businesses", async (request): Promise<Business> => {
     const visitor = countedVisitor(request, config);
     const profile = readProfile(request.body);
-    visitors.takeSave(visitor);
+    visitors.takeNewBusiness(visitor);
     const at = now().toISOString();
     const { ownerId } = visitor;
     const business: Business = { id: randomUUID(), ownerId, profile, phoneNumber: null, createdAt: at, updatedAt: at };

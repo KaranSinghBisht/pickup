@@ -16,7 +16,7 @@ const owned = async ({ api }: TestApp) => (await api("GET", "/api/businesses")).
 describe("saving businesses", () => {
   it("stops at 20 for one owner, even when they're all sent at once", async () => {
     const line = await start();
-    const all = await Promise.all(Array.from({ length: 30 }, () => create(line)));
+    const all = await Promise.all(Array.from({ length: 30 }, (_, index) => create(line, OWNER, `203.0.113.${index}`)));
     expect(all.filter(({ status }) => status === 200)).toHaveLength(20);
     expect(all.filter(({ status, body }) => status === 409 && body.error.code === "too_many")).toHaveLength(10);
     expect(await owned(line)).toBe(20);
@@ -46,6 +46,22 @@ describe("saving businesses", () => {
     const { id } = (await create(line)).body;
     const change = await line.api("PUT", `/api/businesses/${id}`, { profile: profile() }, OWNER, null);
     expect(change.body.error.code).toBe("no_visitor_ip");
+  });
+});
+
+describe("new businesses in one hour", () => {
+  it("are few for one address, so nobody can fill our storage, while changes to them aren't", () => {
+    const limits = new VisitorLimits();
+    const tries = Array.from({ length: 40 }, (_, index) => {
+      try {
+        limits.takeNewBusiness({ ownerId: `v${index}`, ip: "203.0.113.7" });
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    expect(tries.filter(Boolean)).toHaveLength(15);
+    expect(() => limits.takeSave({ ownerId: "v1", ip: "203.0.113.7" })).not.toThrow();
   });
 });
 

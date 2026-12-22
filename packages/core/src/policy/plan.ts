@@ -16,8 +16,20 @@ function wordsIn(text: string): string[] {
   return tidy.match(/\d+(?::\d+)?|[\p{L}\p{M}]+/gu) ?? [];
 }
 
-/** True when a sentence says who is coming and when, exactly as the owner planned it, and nothing more. */
+/** Where one list of words appears whole and in order inside another, or -1. */
+function findPhrase(words: string[], phrase: string[]): number {
+  return words.findIndex((_, start) => phrase.every((word, index) => words[start + index] === word));
+}
+
+/**
+ * True when a sentence gives the owner's day and time whole, and adds only plain words.
+ * Parts aren't enough: "January 2 at 4 PM" holds all it takes to say "at 2 PM".
+ */
 export function repeatsPlan(sentence: string, plannedVisit: string, ownerName: string, lang: LanguageCode): boolean {
-  const allowed = new Set([plannedVisit, ownerName, PLAIN_WORDS[lang]].flatMap(wordsIn));
-  return wordsIn(sentence).every((word) => allowed.has(word));
+  const words = wordsIn(sentence);
+  const planned = wordsIn(plannedVisit);
+  const start = findPhrase(words, planned);
+  if (planned.length === 0 || start === -1) return false;
+  const plain = new Set([ownerName, PLAIN_WORDS[lang]].flatMap(wordsIn));
+  return [...words.slice(0, start), ...words.slice(start + planned.length)].every((word) => plain.has(word));
 }

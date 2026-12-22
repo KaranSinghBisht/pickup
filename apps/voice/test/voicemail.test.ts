@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { isVoicemail } from "../src/call/voicemail.js";
+import { isVoicemail, soundsRecorded } from "../src/call/voicemail.js";
 import { newCall } from "../src/call/record.js";
 import { MemoryStore } from "../src/store/memory.js";
 import { testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
@@ -50,7 +50,21 @@ const PEOPLE = [
   "अपना संदेश छोड़ दीजिए, मैं बता दूँगी",
 ];
 
+/** Recordings say these, but so do people, so nobody is hung up on. */
+const EITHER = [
+  "You've reached Maria, please leave your name and number.",
+  "I can't take your call right now",
+  "Hola, no puedo atender su llamada. Deje su mensaje.",
+  "अभी बात नहीं हो सकती, अपना संदेश छोड़ दीजिए",
+];
+const ANSWERS = ["Yes, that works", "Sí, perfecto", "No puedo el jueves, mejor el viernes", "हाँ, ठीक है", "I'm not available right now, can you do Friday?"];
+
 describe("telling a recorded greeting from a person", () => {
+  it.each(EITHER)("isn't sure about: %s", (words) => {
+    expect(isVoicemail(words)).toBe(false);
+    expect(soundsRecorded(words)).toBe(true);
+  });
+  it.each(ANSWERS)("takes as an answer: %s", (words) => expect(soundsRecorded(words)).toBe(false));
   it.each(GREETINGS)("hears a machine in: %s", (words) => expect(isVoicemail(words)).toBe(true));
   it.each(PEOPLE)("hears a person in: %s", (words) => expect(isVoicemail(words)).toBe(false));
 });
@@ -97,6 +111,25 @@ describe("a greeting on a call back", () => {
     await line.say("Hang on, let me get a pen");
     await line.session.close();
     expect(await decision()).toMatchObject({ outcome: "unclear", customerReply: "Hang on, let me get a pen" });
+  });
+
+  it.each([
+    ["one short greeting", ["You've reached Maria. I can't come to the phone, leave your name and number."]],
+    ["a greeting that arrives in pieces", ["Hi, this is Maria", "I can't come to the phone right now", "Please leave me a message"]],
+    ["a greeting after a refusal", ["I can't", "Leave a message and I'll call you"]],
+  ])("isn't passed off as the customer's answer when we can't be sure (%s)", async (_name, pieces) => {
+    const { line, decision } = await phoneBack(() => 60_000);
+    for (const piece of pieces) await line.say(piece);
+    await line.session.close();
+    expect(await decision()).toMatchObject({ status: "failed", outcome: "maybe_recording", customerReply: null });
+  });
+
+  it("doesn't stop a person who sounded like one from answering", async () => {
+    const { line, decision } = await phoneBack(() => 60_000);
+    await line.say("You've reached Smith Dental, how can I help?");
+    await line.say("Yes, that works");
+    await line.session.close();
+    expect(await decision()).toMatchObject({ status: "done", outcome: "agreed", customerReply: "Yes, that works" });
   });
 
   it("is only looked for in the first thing we hear", async () => {

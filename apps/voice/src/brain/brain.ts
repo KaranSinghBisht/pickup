@@ -46,7 +46,7 @@ export interface CallNotes {
 }
 
 export interface CallbackReading {
-  outcome: Exclude<CallbackOutcome, "no_answer">;
+  outcome: Exclude<CallbackOutcome, "no_answer" | "maybe_recording">;
   /** True when the customer asked something instead of answering. */
   isQuestion: boolean;
 }

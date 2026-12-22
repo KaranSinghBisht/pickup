@@ -38,15 +38,11 @@ describe("the most businesses we keep", () => {
     expect(results.filter((result) => result === "store_full")).toHaveLength(6);
   });
 
-  it("lets a new owner in by dropping one that was never called or changed for a day", async () => {
+  it("turns new ones away when full, and never deletes somebody's line to fit one in", async () => {
     const store = new MemoryStore();
-    await store.saveBusiness(made("recent", 0.5));
-    await store.saveBusiness(made("forgotten", 3));
-    await store.saveBusiness(made("older, but called", 9));
-    await store.saveCall(called("c1", "older, but called", 9));
-    expect(await store.addBusiness(made("new", 0), most)).toBe("added");
-    expect(await idsLeft(store, ["recent", "forgotten", "older, but called", "new"])).toEqual(["recent", "older, but called", "new"]);
-    expect(await store.addBusiness(made("newer", 0), most)).toBe("store_full");
+    for (const [id, days] of [["recent", 0.5], ["set up, never called", 3], ["called", 9]] as const) await store.saveBusiness(made(id, days));
+    expect(await store.addBusiness(made("new", 0), most)).toBe("store_full");
+    expect(await idsLeft(store, ["recent", "set up, never called", "called"])).toHaveLength(3);
   });
 
   it("never drops the demo or one with a phone number", async () => {
@@ -78,6 +74,20 @@ describe("the most calls we keep", () => {
     await store.saveCall(called("n2", "a", 0, { channel: "phone" }));
     await store.saveCall(called("n3", "a", 0, { channel: "phone" }));
     expect(await callsLeft(store, ["customer", "newer", "n1", "n2", "n3"])).toEqual(["n1", "n2", "n3"]);
+  });
+
+  it("takes from whoever has the most, so a flood can't push out other owners' messages", async () => {
+    const store = new MemoryStore(4);
+    await store.saveCall(called("someone else's message", "b", 20));
+    for (const index of [1, 2, 3, 4, 5]) await store.saveCall(called(`flood ${index}`, "a", 1 - index / 10));
+    expect(await callsLeft(store, ["someone else's message", "flood 1", "flood 2", "flood 3", "flood 4", "flood 5"])).toEqual(["someone else's message", "flood 3", "flood 4", "flood 5"]);
+  });
+
+  it("counts each visitor to the demo apart", async () => {
+    const store = new MemoryStore(3);
+    await store.saveCall(called("quiet visitor", DEMO_BUSINESS_ID, 9, { visitorId: "quiet" }));
+    for (const index of [1, 2, 3]) await store.saveCall(called(`busy ${index}`, DEMO_BUSINESS_ID, 1 - index / 10, { visitorId: "busy" }));
+    expect(await callsLeft(store, ["quiet visitor", "busy 1", "busy 2", "busy 3"])).toEqual(["quiet visitor", "busy 2", "busy 3"]);
   });
 
   it("never drops a call in progress, or one whose customer is being phoned", async () => {

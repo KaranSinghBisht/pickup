@@ -55,7 +55,7 @@ export async function writeUpCallback(
       decision: parent.decision && {
         ...parent.decision,
         ...result,
-        status: result.outcome === "no_answer" ? "failed" : "done",
+        status: result.outcome === "no_answer" || result.outcome === "maybe_recording" ? "failed" : "done",
         callbackCallId: call.id,
       },
     }));

@@ -1,5 +1,5 @@
 import type { Business, CallRecord } from "@pickup/core";
-import { dropUntouched, dropUnused, isUnfinished, makeRoomForCall } from "./room.js";
+import { dropUntouched, isUnfinished, makeRoomForCall } from "./room.js";
 import { emptyUsage, type Added, type Store, type Usage, type UsageChange } from "./store.js";
 
 export interface Snapshot {
@@ -42,7 +42,7 @@ export class MemoryStore implements Store {
   async addBusiness(business: Business, most: { perOwner: number; overall: number }): Promise<Added> {
     const all = Object.values(this.data.businesses);
     if (all.filter(({ ownerId }) => ownerId === business.ownerId).length >= most.perOwner) return "owner_full";
-    if (all.length >= most.overall && !dropUnused(this.data, new Date(business.createdAt))) return "store_full";
+    if (all.length >= most.overall) return "store_full";
     await this.saveBusiness(business);
     return "added";
   }

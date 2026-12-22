@@ -91,7 +91,7 @@ describe("ReplyGate", () => {
   it.each([
     ["en", "Thursday at 4:00 PM", "Yes, Asha will be there on Thursday at 4:00 PM."],
     ["en", "Thursday at 4:00 PM", "She'll come on Thursday at 4 p.m."],
-    ["en", "Thursday, January 14 at 10:30 AM", "Asha is coming on January 14 at 10:30."],
+    ["en", "Thursday, January 14 at 10:30 AM", "Asha is coming on Thursday, January 14 at 10:30 a.m."],
     ["hi", "गुरुवार शाम 4 बजे", "जी हाँ, Asha गुरुवार शाम ४ बजे आएंगे।"],
     ["es", "jueves a las 4:00 p.m.", "Sí, Asha irá el jueves a las 4 p. m."],
   ] as const)("lets the agent repeat the owner's plan (%s, %s: %s)", (lang, plannedVisit, sentence) => {
@@ -115,6 +115,17 @@ describe("ReplyGate", () => {
   ] as const)("adds nothing to the owner's plan (%s: %s)", (lang, sentence) => {
     const plans = { en: "Thursday at 4:00 PM", hi: "गुरुवार शाम 4 बजे", es: "jueves a las 4:00 p.m." };
     expect(check(lang, plans[lang], sentence).firing?.rule).toBe("promise");
+  });
+
+  it.each([
+    ["en", "Saturday, January 2 at 4:00 PM", "Asha will be there at 2 PM."],
+    ["en", "Saturday, January 2 at 4:00 PM", "Asha will be there at 2."],
+    ["en", "Saturday, January 2 at 4:00 PM", "Asha will come on January 4 at 2 PM."],
+    ["en", "Saturday, January 2 at 4:00 PM", "Asha will come on Saturday, January 2 at 4:00 PM or at 2 PM."],
+    ["es", "sábado, 2 de enero a las 4:00 p.m.", "Asha irá a las 2 p.m."],
+    ["hi", "शनिवार, 2 जनवरी शाम 4 बजे", "Asha शाम 2 बजे आएंगे।"],
+  ] as const)("doesn't let parts of the plan make a different time (%s, %s: %s)", (lang, plannedVisit, sentence) => {
+    expect(check(lang, plannedVisit, sentence).firing?.rule).toBe("promise");
   });
 
   it("lets nobody promise a visit when the owner gave no time", () => {

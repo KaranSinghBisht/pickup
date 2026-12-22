@@ -65,6 +65,8 @@ export const CallbackOutcome = z.enum([
   "cannot_make_it",
   "acknowledged",
   "no_answer",
+  /** We heard something that may have been a voicemail greeting, so it isn't the customer's answer. */
+  "maybe_recording",
   "unclear",
 ]);
 export type CallbackOutcome = z.infer<typeof CallbackOutcome>;

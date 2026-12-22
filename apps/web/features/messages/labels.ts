@@ -35,6 +35,7 @@ const OUTCOMES: Record<CallbackOutcome, string> = {
   cannot_make_it: "The customer can't make it.",
   acknowledged: "The customer has been told.",
   no_answer: "The customer didn't pick up.",
+  maybe_recording: "We couldn't tell if a person or a recording answered. Read the callback below.",
   unclear: "The customer's answer wasn't clear. Read the callback below.",
 };
 

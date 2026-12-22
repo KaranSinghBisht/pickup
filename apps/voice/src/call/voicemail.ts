@@ -21,10 +21,35 @@ const RECORDINGS: readonly RegExp[] = [
   /(?:बीप|टोन) के बाद/,
   new RegExp(`आप जिस (?:व्यक्ति|नंबर|ग्राहक|उपभोक्ता|सब्सक्राइबर) .*${BAND_HAI}`),
   /अपना (?:संदेश|मैसेज) रिकॉर्ड कर/,
-].map((pattern) => new RegExp(pattern.source.normalize("NFC"), "u"));
+].map(composed);
+
+/** Things both recordings and people say. Too common to hang up on, too doubtful to call an answer. */
+const DOUBTFUL: readonly RegExp[] = [
+  /\byou(?:'ve| have) reached (?!me\b|(?:the )?(?:wrong|right)\b)/,
+  /\b(?:can't|cannot|can not|unable to) (?:(?:come|get) to|answer) the phone\b/,
+  /\b(?:can't|cannot|can not|unable to) (?:take|answer) your call\b/,
+  /\bleave (?:me |us )?(?:your (?:name|number|message)|a (?:\w+ )?message)\b/,
+  /no (?:puedo|podemos) (?:atender|contestar|responder) (?:a )?(?:su|tu) llamada/,
+  /dej[ea] (?:su|tu) (?:mensaje|nombre)/,
+  /dej[ea](?:me|nos) (?:su|tu|un) (?:mensaje|nombre)/,
+  /अपना (?:नाम|नंबर|संदेश|मैसेज) (?:छोड़|रिकॉर्ड)/,
+].map(composed);
+
+/** Some Devanagari letters can be written two ways. This makes a pattern match the one `tidy` gives. */
+function composed(pattern: RegExp): RegExp {
+  return new RegExp(pattern.source.normalize("NFC"), "u");
+}
+
+const tidy = (words: string) => words.normalize("NFC").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
 
 /** True for words that can only come from a voicemail or network recording. When in doubt it's a person. */
 export function isVoicemail(words: string): boolean {
-  const text = words.normalize("NFC").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ");
+  const text = tidy(words);
   return RECORDINGS.some((recording) => recording.test(text));
+}
+
+/** True for words that may come from a recording. Recordings don't ask questions, so a question is a person. */
+export function soundsRecorded(words: string): boolean {
+  const text = tidy(words);
+  return !text.endsWith("?") && [...RECORDINGS, ...DOUBTFUL].some((phrase) => phrase.test(text));
 }
