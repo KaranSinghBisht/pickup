@@ -6,42 +6,38 @@ import { useState } from "react";
 import { Button } from "@/features/shell/button";
 import { Problem } from "@/features/shell/notice";
 import { decide, messageOf } from "@/lib/client-api";
+import { dateTime } from "@/lib/format";
+import { fromWallClock, nextAt, wallClock } from "@/lib/zoned-time";
 
 const TIME_QUESTIONS = { accept: "When will you come?", call_back: "When will you ring them?" };
 
-function toLocalInput(date: Date): string {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
+/** Shown when the owner isn't in the same time zone as the business. */
+function ZoneNote({ timezone }: { timezone: string }) {
+  if (wallClock(new Date(), timezone) === wallClock(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)) return null;
+  return <p className="text-sm text-ink-soft">This is the time where your business is. It's {dateTime(new Date().toISOString(), timezone)} there now.</p>;
 }
 
-/** The next time the clock reads this hour. */
-function nextAt(hour: number): Date {
-  const date = new Date();
-  date.setHours(hour, 0, 0, 0);
-  if (date.getTime() <= Date.now()) date.setDate(date.getDate() + 1);
-  return date;
-}
-
-function TimeStep({ kind, busy, onConfirm, onBack }: {
-  kind: "accept" | "call_back"; busy: boolean; onConfirm(when: string): void; onBack(): void;
+function TimeStep({ kind, timezone, busy, onConfirm, onBack }: {
+  kind: "accept" | "call_back"; timezone: string; busy: boolean; onConfirm(when: string): void; onBack(): void;
 }) {
-  const [value, setValue] = useState(() => toLocalInput(nextAt(kind === "accept" ? 9 : 18)));
-  const date = new Date(value);
-  const valid = !Number.isNaN(date.getTime()) && date.getTime() > Date.now();
+  const [value, setValue] = useState(() => nextAt(kind === "accept" ? 9 : 18, timezone, new Date()));
+  const date = fromWallClock(value, timezone);
+  const valid = date !== null && date.getTime() > Date.now();
   return (
     <div className="space-y-3">
       <label className="block font-semibold" htmlFor="when">{TIME_QUESTIONS[kind]}</label>
-      <input id="when" type="datetime-local" className="field max-w-xs" value={value} min={toLocalInput(new Date())} onChange={(event) => setValue(event.target.value)} />
+      <input id="when" type="datetime-local" className="field max-w-xs" value={value} min={wallClock(new Date(), timezone)} onChange={(event) => setValue(event.target.value)} />
+      <ZoneNote timezone={timezone} />
       {!valid && <p className="text-sm font-medium text-urgent">Pick a time that hasn't passed.</p>}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={!valid || busy} onClick={() => onConfirm(date.toISOString())}>{busy ? "Saving…" : "Tell the customer"}</Button>
+        <Button disabled={!valid || busy} onClick={() => date && onConfirm(date.toISOString())}>{busy ? "Saving…" : "Tell the customer"}</Button>
         <Button tone="quiet" onClick={onBack} disabled={busy}>Go back</Button>
       </div>
     </div>
   );
 }
 
-export function DecisionPanel({ callId }: { callId: string }) {
+export function DecisionPanel({ callId, timezone }: { callId: string; timezone: string }) {
   const router = useRouter();
   const [choosing, setChoosing] = useState<"accept" | "call_back" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,7 +58,7 @@ export function DecisionPanel({ callId }: { callId: string }) {
   return (
     <div className="space-y-3">
       {choosing ? (
-        <TimeStep kind={choosing} busy={busy} onBack={() => setChoosing(null)} onConfirm={(when) => void send(choosing, when)} />
+        <TimeStep kind={choosing} timezone={timezone} busy={busy} onBack={() => setChoosing(null)} onConfirm={(when) => void send(choosing, when)} />
       ) : (
         <>
           <p>Choose, and Pickup calls the customer to tell them.</p>

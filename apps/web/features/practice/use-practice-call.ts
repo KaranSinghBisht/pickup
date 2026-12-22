@@ -11,6 +11,13 @@ export type Line =
 
 export type Phase = "ready" | "ringing" | "live" | "ended";
 
+/** One bubble per turn: sentences arrive one at a time, but they're one reply. */
+function withReply(lines: Line[], reply: Extract<Line, { kind: "agent" | "caller" }>): Line[] {
+  const last = lines.at(-1);
+  if (last?.kind !== "agent" || last.lang !== reply.lang) return [...lines, reply];
+  return [...lines.slice(0, -1), { ...last, text: `${last.text} ${reply.text}` }];
+}
+
 interface Options {
   businessId: string;
   callbackFor: string | null;
@@ -45,8 +52,9 @@ export function usePracticeCall({ businessId, callbackFor }: Options) {
     if (event.type !== "text" || !event.token.trim()) return;
     const lang = toLanguageCode(event.lang) ?? "en";
     const id = crypto.randomUUID();
-    add({ id, kind: "agent", text: event.token.trim(), lang });
-    speaker.current?.say({ id, text: event.token.trim(), locale: LANGUAGES[lang].locale });
+    const text = event.token.trim();
+    setLines((current) => withReply(current, { id, kind: "agent", text, lang }));
+    speaker.current?.say({ id, text, locale: LANGUAGES[lang].locale });
   }, [add]);
 
   const answer = useCallback(async (withVoice: boolean) => {

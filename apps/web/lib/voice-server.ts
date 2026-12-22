@@ -20,12 +20,24 @@ async function ownerId(): Promise<string> {
   return id;
 }
 
+/**
+ * The visitor's address, for the voice server's per-address limits. Only Vercel's
+ * header is trusted: it replaces whatever the browser sent. Anywhere else a
+ * visitor could make one up, so we send none.
+ */
+async function visitorIp(): Promise<string | null> {
+  if (!process.env.VERCEL) return null;
+  return (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+}
+
 /** Sends one request to the voice server on behalf of the current visitor. */
 export async function callVoiceServer(path: string, init: { method?: string; body?: string } = {}): Promise<Response> {
   const requestHeaders: Record<string, string> = {
     authorization: `Bearer ${TOKEN}`,
     "x-owner-id": await ownerId(),
   };
+  const ip = await visitorIp();
+  if (ip) requestHeaders["x-visitor-ip"] = ip;
   if (init.body !== undefined) requestHeaders["content-type"] = "application/json";
   try {
     return await fetch(new URL(path, BASE_URL), {

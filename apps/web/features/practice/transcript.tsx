@@ -21,7 +21,7 @@ function RuleLine({ line }: { line: Extract<Line, { kind: "rule" }> }) {
 
 export function Transcript({ lines, partial }: { lines: Line[]; partial: string }) {
   const end = useRef<HTMLLIElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [lines.length, partial]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [lines, partial]);
   return (
     <ol aria-live="polite" aria-label="What's been said" className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-5 py-5">
       {lines.map((line) =>

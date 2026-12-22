@@ -5,3 +5,7 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Date | Agent | Work |
 |---|---|---|
 | Tue Dec 22 | Claude Code (Opus 5.6) | Workspace, shared core: business profile, call records, languages, fixed lines, rules for prices, promises, emergencies and abuse, API contract, tests |
+| Tue Dec 22 | Claude Code (Opus 5.6) | Web app: landing page, setup, practice call, messages, decisions, call-me form |
+| Tue Dec 22 | Claude Code (Opus 5.6), second agent | Voice server: agent, scripted stand-in for Claude, Claude and Twilio connections, callbacks, limits, file store, scripted-caller eval; wider price and promise rules |
+| Tue Dec 22 | Claude Code (Opus 5.6) | Setup rework after looking at six other products' first screens: steps, a summary with edit-in-place, live preview |
+| Tue Dec 22 | Claude Code (Opus 5.6) | First full calls in the browser in English, Hindi and Spanish; fixes: decisions use the business's time zone, one bubble per reply |

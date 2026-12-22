@@ -14,6 +14,8 @@ import { getBusiness, getCall } from "@/lib/voice-server";
 
 export const metadata: Metadata = { title: "Message" };
 
+const CHANNEL_NOTES = { phone: "", browser: ", called from a browser", practice: ", practice call" };
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="mt-10"><h2 className="mb-3 text-xl font-semibold">{title}</h2>{children}</section>;
 }
@@ -33,7 +35,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
         <Link href="/calls" className="inline-flex min-h-11 items-center font-medium text-carbon underline underline-offset-4">All messages</Link>
         <h1 className="sr-only">{call.summary?.headline ?? "Message"}</h1>
         <p className="mb-4 text-ink-soft">
-          {dateTime(call.startedAt, timezone)}{length && `, lasted ${length}`}{call.channel !== "phone" && ", practice call"}
+          {dateTime(call.startedAt, timezone)}{length && `, lasted ${length}`}{CHANNEL_NOTES[call.channel]}
         </p>
         <div className="grid items-start gap-8 md:grid-cols-[1.15fr_1fr]">
           {call.summary && call.lead ? (
@@ -46,7 +48,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
             <p className="rounded-[3px] bg-slip-pale p-6 text-lg">{working ? "The message is still being written." : "The caller hung up without leaving a message."}</p>
           )}
           <aside aria-label="Your answer">
-            {call.decision ? <DecisionStatus call={call} timezone={timezone} /> : call.summary && <DecisionPanel callId={call.id} />}
+            {call.decision ? <DecisionStatus call={call} timezone={timezone} /> : call.summary && <DecisionPanel callId={call.id} timezone={timezone} />}
           </aside>
         </div>
         {callback && <Section title="The callback"><WrittenTranscript call={callback} ownerName={ownerName} /></Section>}

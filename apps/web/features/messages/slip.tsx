@@ -21,12 +21,18 @@ interface SlipProps {
   children?: ReactNode;
 }
 
+const WORDS: Record<LanguageCode, { urgent: string; notSaid: string }> = {
+  en: { urgent: "Urgent", notSaid: "Not said" },
+  hi: { urgent: "तुरंत", notSaid: "नहीं बताया" },
+  es: { urgent: "Urgente", notSaid: "No lo dijo" },
+};
+
 const SHEETS = {
   pink: { paper: "bg-slip", strip: "bg-slip-line", rule: "border-slip-line" },
   white: { paper: "bg-white", strip: "bg-desk", rule: "border-rule" },
 };
 
-function FieldRow({ field, line, rule, animate }: { field: SlipField; line: number; rule: string; animate: boolean }) {
+function FieldRow({ field, notSaid, line, rule, animate }: { field: SlipField; notSaid: string; line: number; rule: string; animate: boolean }) {
   return (
     <div className={`flex items-baseline gap-3 border-b ${rule} py-1.5`}>
       <dt className="w-20 shrink-0 text-sm text-ink/75">{field.label}</dt>
@@ -34,7 +40,7 @@ function FieldRow({ field, line, rule, animate }: { field: SlipField; line: numb
         className={`min-h-6 min-w-0 flex-1 break-words font-semibold text-carbon ${animate ? "write-in" : ""}`}
         style={{ "--line": line } as React.CSSProperties}
       >
-        {field.value ?? <span className="font-normal text-ink/60">Not said</span>}
+        {field.value ?? <span className="font-normal text-ink/60">{notSaid}</span>}
       </dd>
     </div>
   );
@@ -51,14 +57,14 @@ export function Slip({
         <h3 className="font-semibold">{title}</h3>
         {urgent && (
           <span className="-rotate-3 rounded-sm border-2 border-urgent bg-white px-2 text-sm font-bold text-urgent">
-            {lang === "hi" ? "तुरंत" : lang === "es" ? "Urgente" : "Urgent"}
+            {WORDS[lang].urgent}
           </span>
         )}
       </div>
       <div className="px-5 pb-5 pt-2">
         <dl>
           {fields.map((field, index) => (
-            <FieldRow key={field.label} field={field} line={index} rule={rule} animate={animate} />
+            <FieldRow key={field.label} field={field} notSaid={WORDS[lang].notSaid} line={index} rule={rule} animate={animate} />
           ))}
         </dl>
         <p
