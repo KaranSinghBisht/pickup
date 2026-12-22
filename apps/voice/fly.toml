@@ -26,8 +26,9 @@ kill_timeout = "30s"
 
   [http_service.concurrency]
     type = "connections"
-    soft_limit = 200
-    hard_limit = 250
+    # Well above what one address can hold open, so that phone calls still get in.
+    soft_limit = 800
+    hard_limit = 1000
 
   [[http_service.checks]]
     method = "GET"

@@ -28,6 +28,12 @@ const BODY_LIMIT = 128 * 1024;
 const MESSAGE_LIMIT = 16 * 1024;
 /** One message may come in pieces, which our own limit only counts as one. */
 const MAX_FRAGMENTS = 32;
+/**
+ * A request that never finishes holds a connection, and enough of them keep real phone calls out.
+ * Both limits are needed: Node swaps them when the one for headers is longer. Open calls aren't affected.
+ */
+const REQUEST_TIMEOUT_MS = 10_000;
+const HTTP = { headersTimeout: 5_000, connectionsCheckingInterval: 1_000 };
 
 export interface AppDeps {
   config: Config;
@@ -61,7 +67,7 @@ function addHealth(app: FastifyInstance, { brain, line, config, speech }: Servic
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { config, store, brain, backup, limits, speech = null, logger = false, speakingMs, now = () => new Date() } = deps;
-  const app = Fastify({ logger, bodyLimit: BODY_LIMIT });
+  const app = Fastify({ logger, bodyLimit: BODY_LIMIT, requestTimeout: REQUEST_TIMEOUT_MS, http: HTTP });
   const calls = new Calls({ config, store, brain, backup, limits, log: app.log, speakingMs, now });
   const line = phoneLine(deps, app.log);
   const practice = new OneTimeTokens<PracticeTicket>(PRACTICE_TOKEN_MS);

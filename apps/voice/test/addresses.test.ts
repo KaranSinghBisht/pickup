@@ -1,4 +1,4 @@
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { loadConfig } from "../src/config.js";
@@ -57,23 +57,27 @@ describe("requests from one address", () => {
     expect(statuses.filter((status) => status === 429)).toHaveLength(50);
   });
 
+  it.each(["hello", `${FIRST}, ${SECOND}`, ""])("are limited when the address can't be read: '%s'", async (address) => {
+    expect(await refusals(await testApp(ENV), 150, "/health", () => ({ [HEADER]: address }))).toBe(30);
+  });
+
   it("aren't limited by a header nobody told us to trust", async () => {
     expect(await refusals(await testApp(TWILIO_ENV), 300, "/health", () => ({ [HEADER]: FIRST }))).toBe(0);
   });
 });
 
-describe("open lines from one address", () => {
-  async function dial(port: number, address: string): Promise<{ status: number; socket: WebSocket }> {
-    const socket = new WebSocket(`ws://127.0.0.1:${port}/practice?token=nope`, { headers: { [HEADER]: address } });
-    cleanUp.push(() => socket.terminate());
-    socket.on("error", () => undefined);
-    const status = await new Promise<number>((resolve) => {
-      socket.once("open", () => resolve(101));
-      socket.once("unexpected-response", (_request, response) => resolve(response.statusCode ?? 0));
-    });
-    return { status, socket };
-  }
+async function dial(port: number, address: string): Promise<{ status: number; socket: WebSocket }> {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/practice?token=nope`, { headers: { [HEADER]: address } });
+  cleanUp.push(() => socket.terminate());
+  socket.on("error", () => undefined);
+  const status = await new Promise<number>((resolve) => {
+    socket.once("open", () => resolve(101));
+    socket.once("unexpected-response", (_request, response) => resolve(response.statusCode ?? 0));
+  });
+  return { status, socket };
+}
 
+describe("open lines from one address", () => {
   it("are limited, and closing them makes room again", async () => {
     const { app } = await testApp(ENV);
     await app.listen({ port: 0, host: "127.0.0.1" });
@@ -85,6 +89,44 @@ describe("open lines from one address", () => {
     // The server hangs up on all of them, because their link is wrong.
     await expect.poll(() => app.websocketServer.clients.size, { timeout: 3_000 }).toBe(0);
     expect((await dial(port, FIRST)).status).toBe(101);
+  });
+});
+
+/** Sends raw bytes and keeps the connection open. */
+async function raw(port: number, lines: string[]) {
+  const socket = connect(port, "127.0.0.1");
+  cleanUp.push(() => socket.destroy());
+  const state = { closed: false, answers: 0 };
+  socket.on("error", () => undefined).on("close", () => (state.closed = true)).on("data", () => (state.answers += 1));
+  await new Promise<void>((resolve) => socket.once("connect", resolve));
+  socket.write(`${lines.join("\r\n")}\r\n\r\n`);
+  return state;
+}
+
+describe("requests that take up room", () => {
+  async function listening() {
+    const { app } = await testApp(ENV);
+    await app.listen({ port: 0, host: "127.0.0.1" });
+    cleanUp.push(() => app.close());
+    return { app, port: (app.server.address() as AddressInfo).port };
+  }
+
+  it("don't count as open lines unless they are", async () => {
+    const { port } = await listening();
+    const request = ["GET /health HTTP/1.1", "Host: a", "Connection: keep-alive", "Upgrade: x", `Fly-Client-IP: ${FIRST}`];
+    const held = await Promise.all(Array.from({ length: 12 }, () => raw(port, request)));
+    await expect.poll(() => held.every(({ answers }) => answers > 0)).toBe(true);
+    expect((await dial(port, FIRST)).status).toBe(101);
+  });
+
+  it("are dropped when they never finish, and open lines stay", async () => {
+    const { app, port } = await listening();
+    expect([app.server.requestTimeout, app.server.headersTimeout]).toEqual([10_000, 5_000]);
+    Object.assign(app.server, { requestTimeout: 500, headersTimeout: 300 });
+    const line = await raw(port, ["GET /practice?token=nope HTTP/1.1", "Host: a", "Connection: Upgrade", "Upgrade: websocket", "Sec-WebSocket-Version: 13", "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="]);
+    const post = await raw(port, ["POST /twilio/voice HTTP/1.1", "Host: a", "Content-Type: application/x-www-form-urlencoded", "Content-Length: 100"]);
+    expect(line.answers + post.answers).toBeLessThan(3);
+    await expect.poll(() => post.closed, { timeout: 4_000 }).toBe(true);
   });
 });
 

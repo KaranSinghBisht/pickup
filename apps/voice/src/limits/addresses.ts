@@ -17,10 +17,14 @@ const OPEN_LINES_OVERALL = 200;
 
 const tooMany = () => new AppError("too_many", 429, "That's a lot of requests at once. Please try again in a minute.");
 
-/** Null for requests that didn't come through the host's front door, such as its own health checks. */
+/**
+ * Null for requests that didn't come through the host's front door, such as its own health checks.
+ * Addresses we can't read share one limit, or a visitor could write nonsense and have none.
+ */
 function addressOf(request: FastifyRequest, header: string): string | null {
   const address = request.headers[header];
-  return typeof address === "string" && isIP(address) ? networkOf(address, 4) : null;
+  if (address === undefined) return null;
+  return typeof address === "string" && isIP(address) ? networkOf(address, 4) : "unreadable";
 }
 
 /**
@@ -41,7 +45,7 @@ export function limitAddresses(app: FastifyInstance, config: Config): void {
     // Lines from Twilio are signed, which is checked before they open.
     const isPhone = request.routeOptions.url?.startsWith("/twilio/") ?? false;
     if (!(isPhone ? phoneRequests : requests).take(address)) throw tooMany();
-    if (isPhone || request.headers.upgrade === undefined) return;
+    if (isPhone || !request.ws) return;
     const leave = lines.take(address);
     if (!leave) throw tooMany();
     request.raw.socket.once("close", leave);

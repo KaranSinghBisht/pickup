@@ -9,7 +9,11 @@ the daily limits in `apps/voice/fly.toml`.
 
 ## 1. The voice server
 
-Run these from the top of the repo. The app name has to be free on Fly, so change it in `fly.toml` if it's taken.
+Run these from the top of the repo.
+
+- The app name has to be free on Fly. If `pickup-voice` is taken, change it in `fly.toml` and everywhere below.
+- **Replace `YOUR-SITE` before running this.** It's the website's address on Vercel. If it's wrong, practice calls are
+  refused. To correct it later: `fly secrets set WEB_ORIGIN=https://the-real-address --app pickup-voice`.
 
 ```sh
 fly auth login
@@ -44,11 +48,11 @@ In Vercel, make a project with `apps/web` as its root directory. Give it four se
 
 - [ ] `https://pickup-voice.fly.dev/health` says `"brain":"claude"` and `"callMe":false`.
 - [ ] **A visitor can't fake their address.** Fly's docs don't say what happens to a `Fly-Client-IP` header that the
-      visitor sends. This sends a new fake one each time, and must end in `429`s. If it's all `200`s, the limit per
-      address isn't working.
+      visitor sends. This sends a new fake one each time, all within a few seconds, and some must come back as `429`.
+      If it's all `200`s, run it again with `-4` after `curl`. Still all `200`s: the limit per address isn't working.
       ```sh
-      for i in $(seq 1 130); do curl -s -o /dev/null -w '%{http_code}\n' -H "Fly-Client-IP: 198.51.100.$i" \
-        https://pickup-voice.fly.dev/health; done | sort | uniq -c
+      seq 1 130 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' \
+        -H "Fly-Client-IP: 198.51.100.{}" https://pickup-voice.fly.dev/health | sort | uniq -c
       ```
 - [ ] A practice call on the site works, on a computer and on a phone, and lasts past two minutes without dropping.
 - [ ] The checklist in `docs/SECURITY.md` is done.
