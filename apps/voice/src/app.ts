@@ -1,0 +1,75 @@
+import formbody from "@fastify/formbody";
+import websocket from "@fastify/websocket";
+import type { Health } from "@pickup/core";
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import type { Brain } from "./brain/brain.js";
+import { Calls } from "./call/calls.js";
+import type { Config } from "./config.js";
+import { requireToken } from "./http/auth.js";
+import { addErrorHandling } from "./http/errors.js";
+import { addBusinessRoutes } from "./http/routes/businesses.js";
+import { addCallRoutes } from "./http/routes/calls.js";
+import type { Services } from "./http/services.js";
+import type { DailyLimits } from "./limits/daily.js";
+import { OneTimeTokens } from "./limits/one-time.js";
+import { VisitorLimits } from "./limits/visitors.js";
+import { addPracticeRoutes, PRACTICE_TOKEN_MS } from "./practice/routes.js";
+import type { Store } from "./store/store.js";
+import { PhoneLine } from "./twilio/phone-line.js";
+import type { Phone } from "./twilio/phone.js";
+import { addTwilioRoutes } from "./twilio/routes.js";
+
+const BODY_LIMIT = 128 * 1024;
+const MESSAGE_LIMIT = 16 * 1024;
+
+export interface AppDeps {
+  config: Config;
+  store: Store;
+  brain: Brain;
+  /** Takes over whenever the main brain fails or its budget runs out. */
+  backup: Brain;
+  limits: DailyLimits;
+  phone: Phone | null;
+  logger?: FastifyServerOptions["logger"];
+  speakingMs?: (text: string) => number;
+  now?: () => Date;
+}
+
+function phoneLine({ config, store, limits, phone }: AppDeps): PhoneLine | null {
+  const { twilio, publicUrl, callMePrefixes: prefixes } = config;
+  return twilio && publicUrl && phone ? new PhoneLine({ twilio, publicUrl, prefixes, phone, store, limits }) : null;
+}
+
+function addHealth(app: FastifyInstance, { brain, line, config }: Services): void {
+  app.get("/health", async (): Promise<Health> => ({
+    ok: true,
+    brain: brain.kind,
+    phone: line !== null,
+    demoNumber: line && config.twilio ? config.twilio.demoNumber : null,
+  }));
+}
+
+export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  const { config, store, brain, backup, limits, logger = false, speakingMs, now = () => new Date() } = deps;
+  const app = Fastify({ logger, bodyLimit: BODY_LIMIT });
+  const calls = new Calls({ config, store, brain, backup, limits, log: app.log, speakingMs, now });
+  const line = phoneLine(deps);
+  const practice = new OneTimeTokens<{ callId: string; businessId: string; visitorId: string; parentId: string | null }>(PRACTICE_TOKEN_MS);
+  const services: Services = { config, store, brain, backup, calls, visitors: new VisitorLimits(), practice, line, now };
+
+  addErrorHandling(app);
+  await app.register(formbody);
+  await app.register(websocket, { options: { maxPayload: MESSAGE_LIMIT } });
+  app.addHook("onRequest", async (request) => {
+    if (request.routeOptions.url?.startsWith("/api/")) requireToken(request, config);
+  });
+  // Write up live calls before their sockets are dropped.
+  app.addHook("preClose", () => calls.closeAll());
+
+  addHealth(app, services);
+  addBusinessRoutes(app, services);
+  addCallRoutes(app, services);
+  addPracticeRoutes(app, services);
+  if (line && config.publicUrl) addTwilioRoutes(app, services, line, config.publicUrl);
+  return app;
+}

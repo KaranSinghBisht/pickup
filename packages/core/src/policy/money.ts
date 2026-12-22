@@ -2,7 +2,7 @@ import type { BusinessProfile } from "../business.ts";
 import { normalise, wholeWords } from "./text.ts";
 
 const CURRENCY_WORDS =
-  "rs\\.?|inr|rupees?|रुपये|रुपए|रुपयों|रुपया|रु\\.?|usd|dollars?|bucks|d[oó]lar(?:es)?|pesos?|euros?|quid";
+  "rs\\.?|inr|rupees?|रुपये|रुपए|रुपयों|रुपया|रु\\.?|usd|dollars?|bucks|d[oó]lar(?:es)?|pesos?|euros?|quid|pounds?|डॉलर|पाउंड|यूरो|पेसो";
 const CURRENCY = `(?:[₹$€£]|(?<![\\p{L}\\p{M}])(?:${CURRENCY_WORDS})(?![\\p{L}\\p{M}]))`;
 const NUMBER = "\\d[\\d,]*(?:\\.\\d+)?";
 const MULTIPLIER = "(?:\\s*(k|thousand|हज़ार|हजार|mil|lakh|lakhs|लाख)(?![\\p{L}\\p{M}]))?";
@@ -21,15 +21,19 @@ const BARE = new RegExp(
   "gu",
 );
 
+/** Big enough to be a price by itself when the sentence is about one. */
+const LARGE_NUMBER_WORDS =
+  "eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|बीस|पच्चीस|तीस|चालीस|पचास|साठ|सत्तर|अस्सी|नब्बे|सौ|हज़ार|लाख|डेढ़|ढाई|veinti?\\p{L}*|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|\\p{L}*cient[oa]s?|quinient[oa]s|mil";
 const NUMBER_WORDS =
-  "two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|बीस|तीस|चालीस|पचास|साठ|सत्तर|अस्सी|नब्बे|सौ|हज़ार|हजार|लाख|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|cientos?|doscientos|trescientos|quinientos|mil";
+  `${LARGE_NUMBER_WORDS}|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|बीस|तीस|चालीस|पचास|साठ|सत्तर|अस्सी|नब्बे|सौ|हज़ार|हजार|लाख|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|cientos?|doscientos|trescientos|quinientos|mil|once|doce|trece|catorce|quince`.normalize("NFC");
+const LARGE_NUMBER = wholeWords(LARGE_NUMBER_WORDS);
 const SPELLED_OUT = new RegExp(
   `(?<![\\p{L}\\p{M}])(?:${NUMBER_WORDS})(?:\\s+[\\p{L}\\p{M}]+){0,3}?\\s+${CURRENCY}`,
   "u",
 );
 
 const FREE_OFFERS = wholeWords(
-  "free (?:estimates?|quotes?|visits?|consultations?|delivery|inspections?|of charge)|no charge|discounts?|मुफ़्त|मुफ्त|फ्री|छूट|gratis|gratuit[oa]s?|sin costo|descuentos?",
+  "(?:\\d+ ?%|\\p{L}+ percent|\\d+ percent) (?:off|discount)|half (?:price|off)|waive[ds]?|on the house|mitad de precio|medio precio|आधे दाम|आधी कीमत|free (?:estimates?|quotes?|visits?|consultations?|delivery|inspections?|of charge)|no charge|discounts?|मुफ़्त|मुफ्त|फ्री|छूट|gratis|gratuit[oa]s?|sin costo|descuentos?",
 );
 
 const SCALE: Record<string, number> = {
@@ -76,7 +80,7 @@ export function priceProblem(sentence: string, profile: BusinessProfile): string
   const approved = approvedAmounts(profile);
   const invented = amountsIn(sentence).filter((amount) => !approved.has(amount));
   if (invented.length > 0) return `Price not in the profile: ${invented.join(", ")}`;
-  if (SPELLED_OUT.test(text)) return "A price in words can't be checked against the profile";
+  if (SPELLED_OUT.test(text) || (PRICE_WORDS.test(text) && LARGE_NUMBER.test(text))) return "A price in words can't be checked against the profile";
   const offer = text.match(FREE_OFFERS)?.[0];
   if (offer && !ownerWords(profile).includes(offer)) return `Offer not in the profile: "${offer}"`;
   return null;

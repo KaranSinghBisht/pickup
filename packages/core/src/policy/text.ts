@@ -9,7 +9,7 @@ export function normalise(text: string): string {
     .replace(/[’‘]/g, "'");
 }
 
-/** Matches any of the words as whole words, in any script (\b only knows Latin). */
+/** Matches any of the words as whole words, in any script (\b only knows Latin). Test it on normalised text. */
 export function wholeWords(alternatives: string, flags = "u"): RegExp {
-  return new RegExp(`(?<![\\p{L}\\p{M}])(?:${alternatives})(?![\\p{L}\\p{M}])`, flags);
+  return new RegExp(`(?<![\\p{L}\\p{M}])(?:${alternatives.normalize("NFC")})(?![\\p{L}\\p{M}])`, flags);
 }

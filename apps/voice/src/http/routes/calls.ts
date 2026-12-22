@@ -1,0 +1,48 @@
+import { CallMeRequest, DecisionRequest, VoiceTokenRequest } from "@pickup/core";
+import type { FastifyInstance } from "fastify";
+import { decide } from "../../call/decisions.js";
+import { AppError, describeError, phoneNotConnected } from "../../errors.js";
+import { openBusiness, openCall } from "../access.js";
+import { visitorOf } from "../auth.js";
+import type { Services } from "../services.js";
+
+type ById = { Params: { id: string } };
+
+export function addCallRoutes(app: FastifyInstance, services: Services): void {
+  const { store, visitors, line, now } = services;
+
+  app.get<ById>("/api/calls/:id", async (request) => (await openCall(store, request.params.id, visitorOf(request).ownerId)).call);
+
+  app.post<ById>("/api/calls/:id/decision", async (request) => {
+    const visitor = visitorOf(request);
+    const choice = DecisionRequest.parse(request.body);
+    const { business, call } = await openCall(store, request.params.id, visitor.ownerId);
+    if (line && call.channel === "phone") visitors.takePhone(visitor);
+    return decide({ store, callBack: line?.callBack ?? null, log: request.log, now }, business, call.id, choice);
+  });
+
+  app.post("/api/voice-token", async (request) => {
+    const visitor = visitorOf(request);
+    const { businessId } = VoiceTokenRequest.parse(request.body);
+    if (!line) throw phoneNotConnected();
+    const business = await openBusiness(store, businessId, visitor.ownerId);
+    visitors.takePhone(visitor);
+    return line.browserToken(business.id, visitor.ownerId);
+  });
+
+  app.post("/api/call-me", async (request) => {
+    const visitor = visitorOf(request);
+    const { number, businessId } = CallMeRequest.parse(request.body);
+    if (!line) throw phoneNotConnected();
+    const business = await openBusiness(store, businessId, visitor.ownerId);
+    visitors.takePhone(visitor);
+    try {
+      await line.callMe(business, number, visitor.ownerId);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      request.log.error({ problem: describeError(error) }, "Twilio didn't place the call");
+      throw new AppError("call_failed", 502, "We couldn't place that call. Check the number and try again.");
+    }
+    return { status: "calling" as const };
+  });
+}

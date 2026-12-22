@@ -1,0 +1,88 @@
+import type { CallRecord, Decision, DecisionKind } from "@pickup/core";
+import { describe, expect, it } from "vitest";
+import { spokenTime } from "../src/call/callback-lines.js";
+import { newCall } from "../src/call/record.js";
+import { MemoryStore } from "../src/store/memory.js";
+import { business, startLine, waitFor } from "./helpers.js";
+
+const IN_TWO_DAYS = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
+
+function decided(kind: DecisionKind, when: string | null): CallRecord & { decision: Decision } {
+  const call = newCall({ id: "parent", business: business(), channel: "practice", brain: "script", now: new Date() });
+  const decision: Decision = {
+    kind, when, decidedAt: call.startedAt, status: "waiting", outcome: null, customerReply: null, callbackCallId: null,
+  };
+  const summary = { lang: "en" as const, headline: "Door", text: "Door", jobForCaller: "your kitchen door" };
+  return { ...call, callerLanguage: "en", status: "ready", summary, decision };
+}
+
+async function phoneBack(kind: DecisionKind, when: string | null = IN_TWO_DAYS) {
+  const store = new MemoryStore();
+  const parent = decided(kind, when);
+  await store.saveCall(parent);
+  const line = await startLine({ store, start: { parent } });
+  return { line, decision: async () => (await store.getCall("parent"))?.decision };
+}
+
+describe("phoning the customer back", () => {
+  it("opens with the owner's decision in fixed words", async () => {
+    const { line, decision } = await phoneBack("accept");
+    expect(line.spoken()).toContain("your kitchen door");
+    expect(line.spoken()).toContain("Asha can take the job");
+    expect(await decision()).toMatchObject({ status: "calling", callbackCallId: line.session.call.id });
+    expect((await line.record()).transcript.every((turn) => turn.source === "fixed")).toBe(true);
+  });
+
+  it("records a yes", async () => {
+    const { line, decision } = await phoneBack("accept");
+    await line.say("Yes, that works");
+    await waitFor(async () => (await line.record()).status === "ready");
+    expect(await decision()).toMatchObject({ status: "done", outcome: "agreed", customerReply: "Yes, that works" });
+  });
+
+  it("keeps the answer when the customer agrees and hangs up at once", async () => {
+    const { line, decision } = await phoneBack("accept");
+    void line.say("Yes, perfect");
+    await line.session.close();
+    expect(await decision()).toMatchObject({ status: "done", outcome: "agreed" });
+  });
+
+  it("asks for a better time and passes it on", async () => {
+    const { line, decision } = await phoneBack("accept");
+    await line.say("No, I can't do that day");
+    await line.say("Friday after four");
+    await waitFor(async () => (await line.record()).status === "ready");
+    expect(await decision()).toMatchObject({ outcome: "cannot_make_it", customerReply: "Friday after four" });
+  });
+
+  it("takes a declined job as heard", async () => {
+    const { line, decision } = await phoneBack("decline", null);
+    await line.say("Oh okay, thanks anyway");
+    await waitFor(async () => (await line.record()).status === "ready");
+    expect(await decision()).toMatchObject({ status: "done", outcome: "acknowledged" });
+  });
+
+  it("answers a question, then still needs an answer", async () => {
+    const { line, decision } = await phoneBack("accept");
+    await line.say("How much is a visit?");
+    expect(line.spoken()).toContain("300");
+    await line.session.close();
+    expect(await decision()).toMatchObject({ outcome: "unclear", customerReply: "How much is a visit?" });
+  });
+
+  it("says nobody answered when the customer never spoke", async () => {
+    const { line, decision } = await phoneBack("call_back");
+    await line.session.close();
+    expect(await decision()).toMatchObject({ status: "failed", outcome: "no_answer", customerReply: null });
+  });
+});
+
+describe("spokenTime", () => {
+  const now = new Date("2026-12-22T06:00:00Z");
+  it("uses the business's own clock", () => {
+    const at = "2026-12-24T12:30:00Z";
+    expect(spokenTime(at, "en", "Asia/Kolkata", now)).toMatch(/^Thursday at 6:00\sPM$/u);
+    expect(spokenTime(at, "hi", "Asia/Kolkata", now)).toBe("गुरुवार शाम 6 बजे");
+    expect(spokenTime(at, "es", "Asia/Kolkata", now)).toMatch(/^jueves a las 6:00/u);
+  });
+});
