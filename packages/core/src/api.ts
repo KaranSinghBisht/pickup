@@ -21,7 +21,9 @@ import { LanguageCode } from "./languages.ts";
  * POST /api/practice                PracticeRequest   -> PracticeSession
  * POST /api/voice-token             VoiceTokenRequest -> VoiceToken
  * POST /api/call-me                 CallMeRequest     -> CallMeResponse
- * WS   /practice?token=...          Conversation Relay messages plus PracticeEvent
+ * WS   /practice?token=...          Conversation Relay messages plus PracticeEvent. When health says speech, the page
+ *                                   may also send {type:"listen"|"voice",on} and its microphone as binary frames
+ *                                   (16-bit mono, 16,000 a second)
  */
 export const DEMO_BUSINESS_ID = "demo";
 
@@ -33,6 +35,8 @@ export const Health = z.object({
   demoNumber: z.string().nullable(),
   /** True when visitors may ask the demo line to ring them. */
   callMe: z.boolean(),
+  /** True when practice calls have their own voice and ears, not just the browser's. */
+  speech: z.boolean(),
 });
 export type Health = z.infer<typeof Health>;
 
@@ -81,10 +85,21 @@ export type ApiError = z.infer<typeof ApiError>;
 
 /** What the practice page receives over the socket. */
 export const PracticeEvent = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("text"), token: z.string(), last: z.boolean().default(false), lang: z.string().optional() }),
+  z.object({
+    type: z.literal("text"),
+    token: z.string(),
+    last: z.boolean().default(false),
+    lang: z.string().optional(),
+    /** Its sound follows as a binary frame, in the order the sentences came. An empty one means use the browser's voice. */
+    voiced: z.boolean().default(false),
+  }),
+  /** What the caller is saying, while the page sends its microphone. */
+  z.object({ type: z.literal("heard"), text: z.string(), final: z.boolean(), lang: LanguageCode.nullable() }),
+  /** The server has stopped listening. */
+  z.object({ type: z.literal("deaf"), failed: z.boolean() }),
   z.object({ type: z.literal("end") }),
   z.object({ type: z.literal("rule"), firing: RuleFiring }),
   z.object({ type: z.literal("language"), language: LanguageCode }),
   z.object({ type: z.literal("problem"), message: z.string() }),
 ]);
-export type PracticeEvent = z.infer<typeof PracticeEvent>;
+export type PracticeEvent = z.input<typeof PracticeEvent>;

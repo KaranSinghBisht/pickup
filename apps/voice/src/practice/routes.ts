@@ -1,4 +1,4 @@
-import { PracticeRequest, type PracticeEvent, type PracticeSession } from "@pickup/core";
+import { PracticeRequest, type LanguageCode, type PracticeEvent, type PracticeSession } from "@pickup/core";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
 import { requireDecided } from "../call/decisions.js";
@@ -10,13 +10,17 @@ import { AppError, notFound } from "../errors.js";
 import { openBusiness, openCall } from "../http/access.js";
 import { countedVisitor } from "../http/auth.js";
 import type { Services } from "../http/services.js";
+import type { Reserve } from "../limits/daily.js";
 import type { Visitor } from "../limits/visitors.js";
+import { PracticeSound } from "./sound.js";
 
 export interface PracticeTicket {
   callId: string;
   businessId: string;
   visitor: Visitor;
   parentId: string | null;
+  /** What the line speaks. */
+  languages: readonly LanguageCode[];
 }
 
 export const PRACTICE_TOKEN_MS = 60_000;
@@ -30,12 +34,19 @@ function toPracticeEvent(event: CallEvent): PracticeEvent {
   return { type: "text", token, last, lang };
 }
 
-function practiceWire(socket: WebSocket): Wire {
+function practiceWire(socket: WebSocket, sound: PracticeSound | null): Wire {
+  const send = (event: CallEvent) => {
+    if (socket.readyState !== socket.OPEN) return;
+    socket.send(JSON.stringify(toPracticeEvent(event)));
+    if (event.type === "end") socket.close(NORMAL);
+  };
   return {
     send(event) {
-      if (socket.readyState !== socket.OPEN) return;
-      socket.send(JSON.stringify(toPracticeEvent(event)));
-      if (event.type === "end") socket.close(NORMAL);
+      if (!sound) return send(event);
+      if (event.type === "text") return sound.say({ type: "text", token: event.token, last: event.last, lang: event.lang });
+      // The goodbye still needs its sound before the line closes.
+      if (event.type === "end") return void sound.finished().then(() => send(event));
+      send(event);
     },
   };
 }
@@ -66,7 +77,7 @@ export function addPracticeRoutes(app: FastifyInstance, services: Services): voi
     if (!practising.hasRoom(visitor)) throw new AppError("practice_busy", 429, TOO_MANY_OPEN);
     visitors.takePractice(visitor);
     const callId = newCallId();
-    const token = practice.issue({ callId, businessId, visitor, parentId: callbackFor ?? null });
+    const token = practice.issue({ callId, businessId, visitor, parentId: callbackFor ?? null, languages: business.profile.languages });
     return { url: `${socketAddress(config, request)}/practice?token=${token}`, callId };
   });
 
@@ -97,7 +108,15 @@ function connect(services: Services, socket: WebSocket, request: FastifyRequest)
   const leave = services.practising.take(ticket.visitor);
   if (!leave) return refuse(socket, TOO_MANY_OPEN);
   socket.once("close", leave);
-  bindSocket(socket, () => startPractice(services, ticket, practiceWire(socket)), request.log);
+  const sound = soundFor(services, ticket, socket, request);
+  bindSocket(socket, () => startPractice(services, ticket, practiceWire(socket, sound)), request.log, sound !== null);
+}
+
+/** A voice and ears for the call, when a speech service is set up. */
+function soundFor({ speech, limits, config }: Services, ticket: PracticeTicket, socket: WebSocket, request: FastifyRequest): PracticeSound | null {
+  if (!speech) return null;
+  const reserve: Reserve = (usd) => limits.reserveModel(usd, "practice");
+  return new PracticeSound(socket, { speech, languages: ticket.languages, reserve, maxSeconds: config.caps.callSeconds, log: request.log });
 }
 
 async function startPractice({ store, calls }: Services, ticket: PracticeTicket, wire: Wire) {

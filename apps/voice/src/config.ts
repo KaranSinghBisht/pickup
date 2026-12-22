@@ -16,6 +16,7 @@ const positive = (fallback: number) =>
 
 const Env = z.object({
   ANTHROPIC_API_KEY: optional,
+  DEEPGRAM_API_KEY: optional,
   TWILIO_ACCOUNT_SID: optional,
   TWILIO_AUTH_TOKEN: optional,
   TWILIO_API_KEY_SID: optional,
@@ -51,6 +52,7 @@ export interface Config {
   /** True when no real token is set, so only this machine may call the API. */
   loopbackOnly: boolean;
   anthropicApiKey: string | null;
+  deepgramApiKey: string | null;
   twilio: TwilioConfig | null;
   dataDir: string;
   /** Off unless switched on: nobody checks that a number belongs to the visitor who types it. */
@@ -90,6 +92,7 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
     apiToken: env.INTERNAL_API_TOKEN ?? DEV_TOKEN,
     loopbackOnly: !hasToken,
     anthropicApiKey: env.ANTHROPIC_API_KEY ?? null,
+    deepgramApiKey: env.DEEPGRAM_API_KEY ?? null,
     twilio: twilioConfig(env),
     dataDir: env.DATA_DIR ?? resolve(REPO_ROOT, ".data"),
     callMe: env.CALL_ME_ENABLED === "true",

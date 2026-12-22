@@ -16,6 +16,7 @@ import { OneTimeTokens } from "./limits/one-time.js";
 import { VisitorLimits } from "./limits/visitors.js";
 import { PracticePlaces } from "./practice/places.js";
 import { addPracticeRoutes, PRACTICE_TOKEN_MS, type PracticeTicket } from "./practice/routes.js";
+import type { Speech } from "./speech/speech.js";
 import type { Store } from "./store/store.js";
 import { PhoneLine } from "./twilio/phone-line.js";
 import type { Phone } from "./twilio/phone.js";
@@ -32,6 +33,7 @@ export interface AppDeps {
   backup: Brain;
   limits: DailyLimits;
   phone: Phone | null;
+  speech?: Speech | null;
   logger?: FastifyServerOptions["logger"];
   speakingMs?: (text: string) => number;
   now?: () => Date;
@@ -42,24 +44,26 @@ function phoneLine({ config, store, limits, phone }: AppDeps, log: Log): PhoneLi
   return twilio && publicUrl && phone ? new PhoneLine({ twilio, publicUrl, prefixes, phone, store, limits, log }) : null;
 }
 
-function addHealth(app: FastifyInstance, { brain, line, config }: Services): void {
+function addHealth(app: FastifyInstance, { brain, line, config, speech }: Services): void {
   app.get("/health", async (): Promise<Health> => ({
     ok: true,
     brain: brain.kind,
     phone: line !== null,
     demoNumber: line && config.twilio ? config.twilio.demoNumber : null,
     callMe: line !== null && config.callMe,
+    speech: speech !== null,
   }));
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const { config, store, brain, backup, limits, logger = false, speakingMs, now = () => new Date() } = deps;
+  const { config, store, brain, backup, limits, speech = null, logger = false, speakingMs, now = () => new Date() } = deps;
   const app = Fastify({ logger, bodyLimit: BODY_LIMIT });
   const calls = new Calls({ config, store, brain, backup, limits, log: app.log, speakingMs, now });
   const line = phoneLine(deps, app.log);
   const practice = new OneTimeTokens<PracticeTicket>(PRACTICE_TOKEN_MS);
   const practising = new PracticePlaces();
-  const services: Services = { config, store, brain, backup, calls, visitors: new VisitorLimits(), practice, practising, line, now };
+  const visitors = new VisitorLimits();
+  const services: Services = { config, store, brain, backup, calls, visitors, practice, practising, limits, speech, line, now };
 
   addErrorHandling(app);
   await app.register(formbody);

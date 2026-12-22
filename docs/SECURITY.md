@@ -10,6 +10,9 @@ low findings, fixed the same night and tested by the author, not yet re-checked 
 - Every call holds its longest possible length against `CAP_CALL_MINUTES_PER_DAY`. Calls we start stop at two thirds of
   the day, so customers can still ring in.
 - Limits per visitor, per address and per phone number sit on top.
+- Deepgram's voice and listening in practice calls count against `CAP_MODEL_USD_PER_DAY` too. Its key stays on the voice
+  server: the page sends its microphone over the practice call's own connection, and only sentences the agent really says
+  are spoken. Every request asks Deepgram not to keep the sound or the words (`mip_opt_out`).
 - These are our own limits. Also set a spend limit in the Anthropic Console, and usage triggers and voice geographic
   permissions in the Twilio console.
 
@@ -35,6 +38,7 @@ low findings, fixed the same night and tested by the author, not yet re-checked 
   separate networks can still get past them and fill our 1,000 places, which refuses new sign-ups but deletes nothing.
 - On a callback, a day or time that isn't the owner's is stopped and theirs is said instead. It reads the ways of
   saying a time that we thought of, in English, Hindi and Spanish.
+- The sound path for practice calls (`apps/voice/src/practice/sound.ts`) was added after the last review and hasn't had one.
 - Telling a recording from a person is a guess. When unsure, the owner is told so and can have the customer
   called again, within the daily limit for one number.
 - The price and promise rules are word patterns. They blocked every lie in our tests, which we wrote ourselves; new

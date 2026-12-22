@@ -42,6 +42,19 @@ limit rises with the account's usage tier. Checks that ask Claude directly run f
 Also checked through the public address: requests without Twilio's signature are refused, signed ones get the right
 answer. Twilio won't let a number call itself (error 21216), so the first real call has to ring a person.
 
+## Wed Dec 23, 2026: Deepgram for practice calls (from its docs, not heard yet)
+
+| Question | Answer |
+|---|---|
+| Can it be the voice of real phone calls? | No. Conversation Relay speaks with ElevenLabs, Google or Amazon only. It already listens with Deepgram, billed by Twilio |
+| Voices | Aura-2 speaks English and Spanish, among others. No Hindi, so the browser's own voice says those lines |
+| Listening | Nova-3 with `language=multi` hears English, Hindi and Spanish on one line and tags each word's language |
+| Price | $0.03 per 1,000 characters spoken, $0.0058 a minute heard. New accounts get $200 of credit |
+| At once | 15 sentences being made at the same time on pay-as-you-go |
+
+Tested in Chrome with a pretend microphone and a pretend Deepgram. Still to check with a real key: how it sounds, how
+long the first sound takes, whether it hears its own voice through speakers, and mixed Hindi and English.
+
 ## Still to measure on real calls
 
 - How Hindi and Spanish sound, and how well mixed Hindi and English is transcribed.

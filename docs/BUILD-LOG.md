@@ -22,3 +22,4 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Sent its test sentences: 32 ways to agree to a day, 16 ordinary ones, 20 wrong times, 15 greetings, 3 real yes answers |
 | Wed Dec 23 | Claude Code (Opus 5.6) | Fixed what they showed, turned them into tests, and added "Call them again" and "Change your answer" for callbacks without a clear answer |
 | Wed Dec 23 | Claude Code (Opus 5.6) | The backup script no longer takes "okay, how much will it cost?" as a yes; Claude no longer says another time back to the customer |
+| Wed Dec 23 | Claude Code (Opus 5.6) | Practice calls can use Deepgram: a natural voice in English and Spanish, and an open microphone that works out the language. Off until `DEEPGRAM_API_KEY` is set |

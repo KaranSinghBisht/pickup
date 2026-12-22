@@ -1,0 +1,149 @@
+import type { LanguageCode, PracticeEvent } from "@pickup/core";
+import type { WebSocket } from "ws";
+import { z } from "zod";
+import type { Log } from "../call/session.js";
+import { describeError } from "../errors.js";
+import type { Reserve, Spending } from "../limits/daily.js";
+import { SlidingWindow } from "../limits/window.js";
+import { costOfListening, costOfSpeaking } from "../speech/cost.js";
+import { SAMPLE_RATE, SpeechRefused, type Listener, type Speech } from "../speech/speech.js";
+
+/** What the page asks for, beside the messages a phone call would send. */
+const Control = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("listen"), on: z.boolean() }),
+  z.object({ type: z.literal("voice"), on: z.boolean() }),
+  z.object({ type: z.literal("interrupt") }),
+]);
+type Said = Extract<PracticeEvent, { type: "text" }>;
+
+const BYTES_PER_SECOND = SAMPLE_RATE * 2;
+/** The page sends about ten pieces of sound a second. */
+const PIECES_PER_MINUTE = 1_200;
+const NOTHING = Buffer.alloc(0);
+const POLICY_VIOLATION = 1008;
+
+export interface SoundDeps {
+  speech: Speech;
+  languages: readonly LanguageCode[];
+  /** Holds money from the day's budget before any is spent. */
+  reserve: Reserve;
+  /** The longest a call may last, so the most it can listen. */
+  maxSeconds: number;
+  log: Log;
+}
+
+/**
+ * Gives one practice call a voice and ears.
+ *
+ * Every text event marked `voiced` is followed, in order, by one binary frame
+ * holding its sound. An empty frame means the page should use its own voice.
+ */
+export class PracticeSound {
+  private readonly pieces = new SlidingWindow(PIECES_PER_MINUTE, 60_000);
+  private frames: Promise<void> = Promise.resolve();
+  /** Goes up when the caller talks over the agent, so sentences nobody will hear aren't paid for. */
+  private round = 0;
+  private wantsVoice = true;
+  private ears: { listener: Listener; spending: Promise<Spending>; bytes: number } | null = null;
+
+  constructor(private readonly socket: WebSocket, private readonly deps: SoundDeps) {
+    socket.on("message", (data, isBinary) => (isBinary ? this.hear(data as Buffer) : this.control(data.toString())));
+    socket.once("close", () => this.stopListening());
+  }
+
+  /** Sends a sentence at once, and its sound as soon as it's ready. */
+  say(event: Said): void {
+    const lang = this.deps.languages.find((code) => code === event.lang);
+    if (!this.wantsVoice || !lang || !event.token.trim() || !this.deps.speech.speaks(lang)) return this.send(JSON.stringify(event));
+    this.send(JSON.stringify({ ...event, voiced: true }));
+    const { round } = this;
+    const sound = this.soundOf(event.token.trim(), lang, round);
+    this.frames = this.frames.then(async () => this.send(await sound));
+  }
+
+  /** Settles once every sentence so far has its sound. */
+  async finished(): Promise<void> {
+    await this.frames;
+  }
+
+  private async soundOf(text: string, lang: LanguageCode, round: number): Promise<Buffer> {
+    const { speech, reserve, log } = this.deps;
+    let spending: Spending | null = null;
+    try {
+      spending = await reserve(costOfSpeaking(text));
+      if (round === this.round) return await speech.speak(text, lang);
+      await spending.settle(0);
+      return NOTHING;
+    } catch (error) {
+      if (error instanceof SpeechRefused) await spending?.settle(0);
+      log.warn({ problem: describeError(error) }, "The page will use its own voice for a sentence");
+      return NOTHING;
+    }
+  }
+
+  private control(frame: string): void {
+    const message = Control.safeParse(parse(frame)).data;
+    if (message?.type === "voice") this.wantsVoice = message.on;
+    if (message?.type === "interrupt" || (message?.type === "voice" && !message.on)) this.round += 1;
+    if (message?.type !== "listen") return;
+    if (message.on) this.startListening();
+    else this.stopListening();
+  }
+
+  private startListening(): void {
+    if (this.ears) return;
+    const { speech, languages, reserve, maxSeconds, log } = this.deps;
+    const spending = reserve(costOfListening(maxSeconds));
+    const listener = speech.listen(languages, {
+      onHeard: ({ text, isFinal, lang }) => this.sendEvent({ type: "heard", text, final: isFinal, lang }),
+      onClosed: (problem) => {
+        if (problem) log.warn({ problem }, "Listening stopped");
+        // The microphone may have been turned off and on again since.
+        if (this.ears && this.ears.listener !== listener) return;
+        this.stopListening();
+        this.sendEvent({ type: "deaf", failed: problem !== null });
+      },
+    });
+    const ears = { listener, spending, bytes: 0 };
+    this.ears = ears;
+    spending.catch((error: unknown) => {
+      log.warn({ problem: describeError(error) }, "There's no budget left to listen");
+      if (this.ears === ears) this.stopListening();
+    });
+  }
+
+  private stopListening(): void {
+    const { ears } = this;
+    if (!ears) return;
+    this.ears = null;
+    ears.listener.stop();
+    const spent = costOfListening(ears.bytes / BYTES_PER_SECOND);
+    // Without the money there's nothing to give back, and that was already logged.
+    ears.spending.then((spending) => spending.settle(spent), () => undefined);
+  }
+
+  private hear(sound: Buffer): void {
+    if (!this.pieces.take("pieces")) return this.socket.close(POLICY_VIOLATION, "Too much sound");
+    const { ears } = this;
+    if (!ears) return;
+    if (ears.bytes / BYTES_PER_SECOND >= this.deps.maxSeconds) return this.stopListening();
+    ears.bytes += sound.length;
+    ears.listener.hear(sound);
+  }
+
+  private sendEvent(event: PracticeEvent): void {
+    this.send(JSON.stringify(event));
+  }
+
+  private send(frame: string | Buffer): void {
+    if (this.socket.readyState === this.socket.OPEN) this.socket.send(frame);
+  }
+}
+
+function parse(frame: string): unknown {
+  try {
+    return JSON.parse(frame);
+  } catch {
+    return null;
+  }
+}

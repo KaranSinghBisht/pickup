@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { PracticeCall } from "@/features/practice/practice-call";
 import { Steps } from "@/features/setup/steps";
 import { AppHeader } from "@/features/shell/header";
-import { getBusiness } from "@/lib/voice-server";
+import { getBusiness, getHealth } from "@/lib/voice-server";
 
 export const metadata: Metadata = { title: "Practice call" };
 
@@ -15,7 +15,7 @@ interface PageProps {
 
 export default async function PracticePage({ params, searchParams }: PageProps) {
   const [{ businessId }, { callback, setup }] = await Promise.all([params, searchParams]);
-  const business = await getBusiness(businessId);
+  const [business, health] = await Promise.all([getBusiness(businessId), getHealth()]);
   if (!business) notFound();
   const { name, ownerName, languages } = business.profile;
   return (
@@ -26,7 +26,7 @@ export default async function PracticePage({ params, searchParams }: PageProps) 
         {setup && <div className="mb-5"><Steps current={2} /></div>}
         <PracticeCall
           businessId={business.id} businessName={name} ownerName={ownerName} languages={languages}
-          callbackFor={callback ?? null} isOwner={business.id !== DEMO_BUSINESS_ID}
+          callbackFor={callback ?? null} isOwner={business.id !== DEMO_BUSINESS_ID} hasSpeech={health.speech}
         />
       </main>
     </div>

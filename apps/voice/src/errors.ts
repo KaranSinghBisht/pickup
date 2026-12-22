@@ -1,3 +1,5 @@
+import { SpeechRefused } from "./speech/speech.js";
+
 /** An error whose message is safe to show to people. */
 export class AppError extends Error {
   constructor(
@@ -19,7 +21,7 @@ export const phoneNotConnected = () =>
     "Phone calls aren't connected yet. You can still try the agent with a practice call.",
   );
 
-const PLAIN_ERRORS = new Set<unknown>([Error, AppError, TypeError, RangeError]);
+const PLAIN_ERRORS = new Set<unknown>([Error, AppError, SpeechRefused, TypeError, RangeError]);
 
 /**
  * Short description of an unknown error for the logs. Parsing and API errors

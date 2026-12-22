@@ -20,7 +20,12 @@ interface PracticeCallProps {
   callbackFor: string | null;
   /** Whether the reader owns this business and can open its messages. */
   isOwner: boolean;
+  /** Whether the server speaks and listens, rather than the browser. */
+  hasSpeech: boolean;
 }
+
+const SPEECH_NOTE = "No phone needed. Your browser will ask to use the microphone. Just talk, or type instead.";
+const BROWSER_NOTE = "No phone needed. You'll hear your browser's voice here; real calls use a more natural one.";
 
 function useSeconds(running: boolean): number {
   const [seconds, setSeconds] = useState(0);
@@ -44,7 +49,7 @@ function Waveform({ active }: { active: boolean }) {
 }
 
 export function PracticeCall(props: PracticeCallProps) {
-  const { businessId, businessName, ownerName, languages, callbackFor, isOwner } = props;
+  const { businessId, businessName, ownerName, languages, callbackFor, isOwner, hasSpeech } = props;
   const call = usePracticeCall({ businessId, callbackFor });
   const [voiceOn, setVoiceOn] = useState(true);
   const [partial, setPartial] = useState("");
@@ -86,14 +91,14 @@ export function PracticeCall(props: PracticeCallProps) {
             <Phone aria-hidden className={`size-5 ${call.phase === "ringing" ? "ringing" : ""}`} />
             {isCallback ? "Pick up" : "Call"}
           </Button>
-          <p className="max-w-sm text-sm text-ink-soft">No phone needed. You'll hear your browser's voice here; real calls use a more natural one.</p>
+          <p className="max-w-sm text-sm text-ink-soft">{hasSpeech ? SPEECH_NOTE : BROWSER_NOTE}{hasSpeech && languages.includes("hi") && " Hindi replies use your browser's voice."}</p>
         </div>
       ) : (
         <Transcript lines={call.lines} partial={partial} />
       )}
 
       {call.phase === "live" && (
-        <TalkBar languages={languages} onSay={call.say} onTalkOver={call.interrupt} onPartial={setPartial} onHangUp={call.hangUp} />
+        <TalkBar languages={languages} openLine={hasSpeech ? call.listen : null} onSay={call.say} onTalkOver={call.interrupt} onPartial={setPartial} onHangUp={call.hangUp} />
       )}
       {call.phase === "ended" && (
         <div className="max-h-[60%] overflow-y-auto border-t border-rule bg-desk p-5">

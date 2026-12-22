@@ -1,9 +1,11 @@
 "use client";
 
-import { LANGUAGES, PracticeEvent, toLanguageCode, type LanguageCode, type RuleFiring } from "@pickup/core";
+import { LANGUAGES, toLanguageCode, type LanguageCode, type RuleFiring } from "@pickup/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { messageOf, startPractice } from "@/lib/client-api";
-import { Speaker } from "./speech";
+import { PracticeLine, type Received } from "./practice-line";
+import { ServerEars } from "./server-ears";
+import { Speaker } from "./speaker";
 
 export type Line =
   | { id: string; kind: "agent" | "caller"; text: string; lang: LanguageCode }
@@ -29,23 +31,23 @@ export function usePracticeCall({ businessId, callbackFor }: Options) {
   const [callId, setCallId] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const socket = useRef<WebSocket | null>(null);
+  const line = useRef<PracticeLine | null>(null);
+  const ears = useRef<ServerEars | null>(null);
+  ears.current ??= new ServerEars(() => line.current);
   const speaker = useRef<Speaker | null>(null);
 
   const add = useCallback((line: Line) => setLines((current) => [...current, line]), []);
 
   const hangUp = useCallback(() => {
     speaker.current?.stop();
-    socket.current?.close(1000);
+    line.current?.hangUp();
     setPhase((current) => (current === "ready" ? current : "ended"));
   }, []);
 
-  useEffect(() => () => { speaker.current?.stop(); socket.current?.close(1000); }, []);
+  useEffect(() => () => { speaker.current?.close(); line.current?.hangUp(); }, []);
 
-  const receive = useCallback((raw: string) => {
-    const parsed = PracticeEvent.safeParse(JSON.parse(raw));
-    if (!parsed.success) return;
-    const event = parsed.data;
+  const receive = useCallback((event: Received, sound: Promise<ArrayBuffer | null> | null) => {
+    ears.current?.receive(event);
     if (event.type === "end") setPhase("ended");
     if (event.type === "problem") setProblem(event.message);
     if (event.type === "rule") add({ id: crypto.randomUUID(), kind: "rule", firing: event.firing });
@@ -54,29 +56,33 @@ export function usePracticeCall({ businessId, callbackFor }: Options) {
     const id = crypto.randomUUID();
     const text = event.token.trim();
     setLines((current) => withReply(current, { id, kind: "agent", text, lang }));
-    speaker.current?.say({ id, text, locale: LANGUAGES[lang].locale });
+    speaker.current?.say({ text, locale: LANGUAGES[lang].locale, sound });
   }, [add]);
 
   const answer = useCallback(async (withVoice: boolean) => {
     setProblem(null);
     setLines([]);
     setPhase("ringing");
-    speaker.current = new Speaker(setSpeaking);
+    speaker.current ??= new Speaker(setSpeaking);
+    speaker.current.stop();
     speaker.current.enabled = withVoice;
+    speaker.current.unlock();
     try {
       const session = await startPractice(businessId, callbackFor);
       setCallId(session.callId);
-      const ws = new WebSocket(session.url);
-      socket.current = ws;
-      ws.onopen = () => {
-        ws.send(JSON.stringify({ type: "setup", sessionId: "practice", callSid: "practice", customParameters: {} }));
-        setPhase("live");
-      };
-      ws.onmessage = (message) => receive(String(message.data));
-      ws.onclose = (event) => {
-        setPhase("ended");
-        if (event.code !== 1000) setProblem("The practice call was cut off. Start it again.");
-      };
+      const opened = new PracticeLine(session.url, {
+        onOpen: () => {
+          if (!withVoice) opened.send({ type: "voice", on: false });
+          opened.send({ type: "setup", sessionId: "practice", callSid: "practice", customParameters: {} });
+          setPhase("live");
+        },
+        onEvent: receive,
+        onClose: (code) => {
+          setPhase("ended");
+          if (code !== 1000) setProblem("The practice call was cut off. Start it again.");
+        },
+      });
+      line.current = opened;
     } catch (error) {
       setPhase("ready");
       setProblem(messageOf(error));
@@ -86,25 +92,21 @@ export function usePracticeCall({ businessId, callbackFor }: Options) {
   /** Cuts the agent off, telling the server how much was heard. */
   const interrupt = useCallback(() => {
     const cut = speaker.current?.interrupt();
-    if (cut && socket.current?.readyState === WebSocket.OPEN) {
-      socket.current.send(JSON.stringify({
-        type: "interrupt", utteranceUntilInterrupt: cut.heard, durationUntilInterruptMs: cut.ms,
-      }));
-    }
+    if (cut) line.current?.send({ type: "interrupt", utteranceUntilInterrupt: cut.heard, durationUntilInterruptMs: cut.ms });
   }, []);
 
   const say = useCallback((text: string, lang: LanguageCode) => {
-    if (socket.current?.readyState !== WebSocket.OPEN) return;
     interrupt();
     add({ id: crypto.randomUUID(), kind: "caller", text, lang });
-    socket.current.send(JSON.stringify({ type: "prompt", voicePrompt: text, lang: LANGUAGES[lang].locale, last: true }));
+    line.current?.send({ type: "prompt", voicePrompt: text, lang: LANGUAGES[lang].locale, last: true });
   }, [add, interrupt]);
 
   const setVoice = useCallback((on: boolean) => {
     if (!speaker.current) return;
     speaker.current.enabled = on;
     if (!on) speaker.current.stop();
+    line.current?.send({ type: "voice", on });
   }, []);
 
-  return { phase, lines, callId, speaking, problem, answer, hangUp, say, interrupt, setVoice };
+  return { phase, lines, callId, speaking, problem, answer, hangUp, say, interrupt, setVoice, listen: ears.current.listen };
 }

@@ -5,6 +5,7 @@ import { ScriptBrain } from "./brain/script/script-brain.js";
 import { closeUnfinishedCalls } from "./call/recover.js";
 import { loadConfig } from "./config.js";
 import { DailyLimits } from "./limits/daily.js";
+import { Deepgram } from "./speech/deepgram.js";
 import { cleanDaily, deleteUntouched } from "./store/cleaning.js";
 import { FileStore } from "./store/file.js";
 import { seedDemo } from "./store/seed.js";
@@ -29,7 +30,8 @@ async function main(): Promise<void> {
     ? new ClaudeBrain(new Anthropic({ apiKey: config.anthropicApiKey }), limits)
     : backup;
   const phone = config.twilio ? twilioPhone(config.twilio) : null;
-  const app = await buildApp({ config, store, brain, backup, limits, phone, logger });
+  const speech = config.deepgramApiKey ? new Deepgram(config.deepgramApiKey) : null;
+  const app = await buildApp({ config, store, brain, backup, limits, phone, speech, logger });
 
   cleanDaily(store, app.log);
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -39,7 +41,7 @@ async function main(): Promise<void> {
   }
   // Without a public address there is nothing outside this machine to answer.
   await app.listen({ port: config.port, host: config.publicUrl ? "0.0.0.0" : "127.0.0.1" });
-  app.log.info({ brain: brain.kind, phone: phone !== null, interrupted, deleted }, "Pickup's voice server is ready");
+  app.log.info({ brain: brain.kind, phone: phone !== null, speech: speech !== null, interrupted, deleted }, "Pickup's voice server is ready");
 }
 
 await main();

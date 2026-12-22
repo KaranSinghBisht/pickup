@@ -11,7 +11,7 @@ const POLICY_VIOLATION = 1008;
 const MESSAGES_PER_MINUTE = 240;
 
 /** Connects a socket to a call: the first message opens it, and the socket closing ends it. */
-export function bindSocket(socket: WebSocket, open: (setup: Setup) => Promise<CallSession | null>, log: Log): void {
+export function bindSocket(socket: WebSocket, open: (setup: Setup) => Promise<CallSession | null>, log: Log, takesSound = false): void {
   const rate = new SlidingWindow(MESSAGES_PER_MINUTE, 60_000);
   let session: Promise<CallSession | null> | null = null;
   const setupTimer = setTimeout(() => socket.close(POLICY_VIOLATION, "No setup message"), SETUP_WITHIN_MS);
@@ -27,7 +27,9 @@ export function bindSocket(socket: WebSocket, open: (setup: Setup) => Promise<Ca
     });
   };
 
-  socket.on("message", (data) => {
+  socket.on("message", (data, isBinary) => {
+    // Sound from a practice call, which has its own limit.
+    if (isBinary && takesSound) return;
     if (!rate.take("messages")) return socket.close(POLICY_VIOLATION, "Too many messages");
     const message = parseInbound(data.toString());
     if (!message) return;
