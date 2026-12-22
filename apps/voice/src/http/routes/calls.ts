@@ -1,4 +1,4 @@
-import { CallMeRequest, DecisionRequest, VoiceTokenRequest } from "@pickup/core";
+import { CallMeRequest, DecisionRequest, DEMO_BUSINESS_ID, VoiceTokenRequest } from "@pickup/core";
 import type { FastifyInstance } from "fastify";
 import { decide } from "../../call/decisions.js";
 import { AppError, describeError, phoneNotConnected } from "../../errors.js";
@@ -33,6 +33,8 @@ export function addCallRoutes(app: FastifyInstance, services: Services): void {
   app.post("/api/call-me", async (request) => {
     const visitor = visitorOf(request);
     const { number, businessId } = CallMeRequest.parse(request.body);
+    // Nobody checks who owns the number, so a stranger may only ever be rung with our own words.
+    if (businessId !== DEMO_BUSINESS_ID) throw new AppError("demo_only", 403, "We can only ring you from the demo business. Try yours with a practice call.");
     if (!line) throw phoneNotConnected();
     const business = await openBusiness(store, businessId, visitor.ownerId);
     visitors.takePhone(visitor);

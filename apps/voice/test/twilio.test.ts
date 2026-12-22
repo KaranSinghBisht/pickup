@@ -132,6 +132,15 @@ describe("calling out", () => {
     expect(line.phone.placed).toMatchObject([{ to: CALLER, from: DEMO_NUMBER, maxSeconds: 360, statusUrl: null }]);
   });
 
+  it("only ever rings a stranger with the demo's own words", async () => {
+    const line = await start();
+    const own = business({ id: "asha", profile: profile({ name: "Your bank's fraud desk", questions: ["What code did we just text you?"] }) });
+    await line.store.saveBusiness(own);
+    const refused = await line.api("POST", "/api/call-me", { number: CALLER, businessId: "asha" });
+    expect(refused).toMatchObject({ status: 403, body: { error: { code: "demo_only" } } });
+    expect(line.phone.placed).toEqual([]);
+  });
+
   it.each(["+442079460000", "+18765550123", "+19005550123"])("won't dial %s", async (number) => {
     const line = await start();
     expect(await line.api("POST", "/api/call-me", { number })).toMatchObject({ status: 400, body: { error: { code: "country_not_allowed" } } });
