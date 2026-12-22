@@ -1,17 +1,20 @@
 import { createHash } from "node:crypto";
+import type { CallRecord } from "@pickup/core";
 import type { Config } from "../config.js";
 import { AppError } from "../errors.js";
 import { today, type Store } from "../store/store.js";
 
 /** Time after which a call that was let in but never settled stops holding room. */
 const GRACE_SECONDS = 120;
-/** Calls we start stop at this share of the day, so real callers still get through. */
-const SHARE_WE_CAN_START = 2 / 3;
+/** The rest of the day's minutes and model money is kept for people on the phone. */
+const SHARE_FOR_OTHERS = 2 / 3;
 /** People who hide their number are counted together, or hiding it would be a way past the limit. */
 const HIDDEN_NUMBER = "hidden";
 
 /** Who starts a call: someone ringing us, us ringing someone, or a visitor in their browser. */
 export type CallSource = "incoming" | "outgoing" | "browser";
+/** What a request to the model is for. Anyone on the website can cause all but the phone calls. */
+export type SpendingFor = CallRecord["channel"] | "draft";
 
 const hashCaller = (number: string) => createHash("sha256").update(number).digest("hex").slice(0, 24);
 
@@ -68,7 +71,7 @@ export class DailyLimits {
 
   /** Takes room for one call in a single step, so calls arriving together can't share the same minutes. */
   private hold(source: CallSource, usedSeconds: number): Admission {
-    const share = source === "incoming" ? 1 : SHARE_WE_CAN_START;
+    const share = source === "incoming" ? 1 : SHARE_FOR_OTHERS;
     const left = this.caps.minutesPerDay * 60 * share - usedSeconds - this.secondsHeld();
     if (left <= 0) throw new AppError("daily_limit", 429, "The line has reached today's call limit. Please try again tomorrow.");
     const seconds = Math.min(this.caps.callSeconds, Math.ceil(left));
@@ -82,10 +85,11 @@ export class DailyLimits {
    * first and checked after, so requests sent together can't all slip under the
    * cap, and a crash halfway leaves it counted.
    */
-  async reserveModel(usd: number): Promise<Spending> {
+  async reserveModel(usd: number, purpose: SpendingFor): Promise<Spending> {
     const day = this.day();
+    const share = purpose === "phone" ? 1 : SHARE_FOR_OTHERS;
     const { modelUsd } = await this.store.addUsage(day, { modelUsd: usd });
-    if (modelUsd > this.caps.modelUsdPerDay) {
+    if (modelUsd > this.caps.modelUsdPerDay * share) {
       await this.store.addUsage(day, { modelUsd: -usd });
       throw new Error("Today's model budget is used up");
     }

@@ -70,6 +70,7 @@ export interface Line {
 
 interface LineOptions {
   brain?: Brain;
+  backup?: Brain;
   business?: Business;
   env?: Record<string, string>;
   start?: Partial<StartCall>;
@@ -82,7 +83,7 @@ export async function startLine(options: LineOptions = {}): Promise<Line> {
   const store = options.store ?? new MemoryStore();
   const config = loadConfig(options.env ?? {});
   const limits = new DailyLimits(store, config.caps);
-  const backup = new ScriptBrain();
+  const backup = options.backup ?? new ScriptBrain();
   const speakingMs = options.speakingMs ?? (() => 0);
   const calls = new Calls({ config, store, brain: options.brain ?? backup, backup, limits, log: silentLog, speakingMs });
   const owner = options.business ?? business();

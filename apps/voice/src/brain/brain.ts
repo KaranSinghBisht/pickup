@@ -13,6 +13,7 @@ export type BrainKind = CallRecord["brain"];
 
 /** What the owner decided, when this call is us phoning the customer back. */
 export interface CallbackPlan {
+  channel: CallRecord["channel"];
   decision: DecisionKind;
   /** The plan as it was said to the customer in the fixed opening. */
   spokenPlan: string;
@@ -23,6 +24,7 @@ export interface ReplyRequest {
   profile: BusinessProfile;
   history: readonly Turn[];
   lang: LanguageCode;
+  channel: CallRecord["channel"];
   callback: CallbackPlan | null;
   signal: AbortSignal;
 }

@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import type { Reserve } from "../../limits/daily.js";
-import { costOf, worstCost } from "./cost.js";
+import { costOf, wasTurnedAway, worstCost } from "./cost.js";
 
 export interface WritingTask<T> {
   model: string;
@@ -42,6 +42,9 @@ async function askOnce<T>(client: Anthropic, task: WritingTask<T>, reserve: Rese
     const response = await client.messages.create(request, { timeout: timeoutMs, maxRetries: 0 });
     cost = costOf(model, response.usage);
     return readAnswer(response, schema);
+  } catch (error) {
+    if (wasTurnedAway(error)) cost = 0;
+    throw error;
   } finally {
     await spending.settle(cost);
   }

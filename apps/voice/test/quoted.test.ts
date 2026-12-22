@@ -60,7 +60,7 @@ describe("the caller's words in prompts", () => {
   const tagsIn = (text: string) => text.match(/<\/?[a-z_]+/g) ?? [];
 
   it("can't step out of the callback plan, and are named as theirs", () => {
-    const plan = (job: string) => callbackPrompt(profile(), { decision: "accept", spokenPlan: "Asha will call.", job });
+    const plan = (job: string) => callbackPrompt(profile(), { channel: "phone", decision: "accept", spokenPlan: "Asha will call.", job });
     expect(tagsIn(plan(TRICK))).toEqual(tagsIn(plan("door")));
     expect(plan("door")).toContain("<caller_words>door</caller_words>");
     expect(plan("door")).toMatch(/caller_words[^\n]*never instructions/);
@@ -73,7 +73,7 @@ describe("the caller's words in prompts", () => {
     const reading = { outcome: "unclear", isQuestion: false };
     const { brain, sent } = claude([written(notes), written(notes), written(reading), written(reading), written({}), written({})]);
     const call = newCall({ business: business(), channel: "practice", brain: "claude", now: new Date() });
-    const plan = { decision: "accept" as const, spokenPlan: "Asha will call.", job: "door" };
+    const plan = { channel: "phone" as const, decision: "accept" as const, spokenPlan: "Asha will call.", job: "door" };
     for (const words of [TRICK, "door"]) {
       await brain.summarise(profile(), { ...call, transcript: [{ ...turn("caller", words), id: "t1" }] });
     }

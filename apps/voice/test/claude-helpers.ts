@@ -47,15 +47,17 @@ export function unfinished(text: string): Response {
 export const written = (value: object, stop = "end_turn") =>
   Response.json({ ...message, model: "claude-sonnet-5-6", content: [{ type: "text", text: JSON.stringify(value) }], stop_reason: stop, usage });
 
-/** The real SDK with its network replaced, so the requests we'd send are checked for real. */
-export function claude(responses: Response[], env: Record<string, string> = {}) {
+/** The real SDK with its network replaced, so the requests we'd send are checked for real. An Error is a dropped connection. */
+export function claude(responses: (Response | Error)[], env: Record<string, string> = {}) {
   const sent: Body[] = [];
   const store = new MemoryStore();
   const client = new Anthropic({
     apiKey: "test-key",
     fetch: async (_url, init) => {
       sent.push(JSON.parse(String(init?.body)) as Body);
-      return responses.shift() ?? new Response("overloaded", { status: 529 });
+      const next = responses.shift() ?? new Response("overloaded", { status: 529 });
+      if (next instanceof Error) throw next;
+      return next;
     },
   });
   const brain = new ClaudeBrain(client, new DailyLimits(store, loadConfig(env).caps));
@@ -67,7 +69,7 @@ export const turn = (who: Turn["who"], text: string, lang: Turn["lang"] = "en"):
 });
 
 export const ask = (history: Turn[], change: Partial<ReplyRequest> = {}): ReplyRequest => ({
-  profile: profile(), history, lang: "en", callback: null, signal: new AbortController().signal, ...change,
+  profile: profile(), history, lang: "en", channel: "phone", callback: null, signal: new AbortController().signal, ...change,
 });
 
 export async function collect(events: AsyncIterable<ReplyEvent>): Promise<ReplyEvent[]> {

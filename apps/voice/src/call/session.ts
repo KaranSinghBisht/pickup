@@ -47,6 +47,9 @@ export interface SessionOptions {
   now?: () => Date;
 }
 
+/** Replies cut off before a word came may still be paid for, and nobody hears them. */
+const MOST_UNHEARD_REPLIES = 20;
+
 type Ending = "completed" | "caller_hung_up" | "abuse" | "time_limit" | "caller_silent" | "connection_error";
 
 /** One live call. It speaks Conversation Relay's messages and doesn't care what carries them. */
@@ -58,6 +61,7 @@ export class CallSession {
   private lang: LanguageCode;
   private lastTag: LanguageCode | null = null;
   private replying: AbortController | null = null;
+  private unheardReplies = 0;
   private speaking: Utterance | null = null;
   private queue: Promise<void> = Promise.resolve();
   private readonly dangersHandled = new Set<EmergencyKind>();
@@ -198,6 +202,8 @@ export class CallSession {
   }
 
   private async speakReply(signal: AbortSignal, onFirstWords: () => void): Promise<void> {
+    const isTooMany = this.unheardReplies >= MOST_UNHEARD_REPLIES && this.brain !== this.options.backup;
+    if (isTooMany) this.switchToBackup(new Error("The caller cut off too many replies"));
     const utterance = this.newUtterance(onFirstWords);
     let wantsToEnd = false;
     try {
@@ -209,6 +215,7 @@ export class CallSession {
     } finally {
       if (signal.aborted) utterance.cancel();
       else utterance.finish();
+      if (signal.aborted && !utterance.text) this.unheardReplies += 1;
     }
     if (signal.aborted) return;
     if (wantsToEnd && !utterance.text) return this.sayAndMaybeEnd(PHRASES[this.lang].farewell(this.options.profile.ownerName), true);
@@ -217,9 +224,9 @@ export class CallSession {
   }
 
   private replyRequest(signal: AbortSignal): ReplyRequest {
-    const { profile, callback } = this.options;
+    const { call, profile, callback } = this.options;
     // A copy, because the reply being spoken is added to the transcript as it goes.
-    return { profile, history: [...this.transcript.turns], lang: this.lang, callback: callback?.flow.plan ?? null, signal };
+    return { profile, history: [...this.transcript.turns], lang: this.lang, channel: call.channel, callback: callback?.flow.plan ?? null, signal };
   }
 
   private newUtterance(onFirstWords: () => void): Utterance {

@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 
 export const LIVE_MODEL = "claude-haiku-5-5";
 export const WRITING_MODEL = "claude-sonnet-5-6";
@@ -42,6 +42,20 @@ export function costOf(model: string, usage: Tokens): number {
   return (input * price.input + usage.output_tokens * price.output) / 1_000_000;
 }
 
+/** Counts names and values without JSON's escapes, which would make some words look six times longer. */
+function bytesIn(value: unknown): number {
+  if (typeof value !== "object" || value === null) return Buffer.byteLength(String(value));
+  return Object.entries(value).reduce((total, [name, part]) => total + Buffer.byteLength(name) + bytesIn(part), 0);
+}
+
+/**
+ * True when the API answered with an error status, so it made no message.
+ * Anthropic's docs say errored batch requests aren't billed, and don't mention
+ * other requests. A timeout or a dropped connection tells us nothing.
+ */
+export const wasTurnedAway = (error: unknown): boolean =>
+  error instanceof Anthropic.APIError && typeof error.status === "number" && error.status >= 400;
+
 /**
  * The most a request can cost, worked out before it's sent. A token covers at
  * least one byte, so counting bytes can overstate the prompt but never understate it.
@@ -49,7 +63,8 @@ export function costOf(model: string, usage: Tokens): number {
 export function worstCost(request: { model: string; max_tokens: number }): number {
   return costOf(request.model, {
     input_tokens: 0,
-    cache_creation_input_tokens: Buffer.byteLength(JSON.stringify(request)) + ADDED_BY_API_TOKENS,
+    // Turned to JSON and back, which leaves only what is really sent.
+    cache_creation_input_tokens: bytesIn(JSON.parse(JSON.stringify(request))) + ADDED_BY_API_TOKENS,
     cache_read_input_tokens: 0,
     output_tokens: request.max_tokens,
   });
