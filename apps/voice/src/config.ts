@@ -27,6 +27,7 @@ const Env = z.object({
   VOICE_PUBLIC_URL: optional,
   WEB_ORIGIN: optional,
   INTERNAL_API_TOKEN: optional,
+  CLIENT_IP_HEADER: optional.pipe(z.string().toLowerCase().regex(/^[a-z][a-z0-9-]*$/, "CLIENT_IP_HEADER must be the name of a header").optional()),
   CAP_MODEL_USD_PER_DAY: positive(3),
   CAP_CALL_MINUTES_PER_DAY: positive(60),
   CAP_CALLS_PER_CALLER_PER_DAY: positive(5),
@@ -51,6 +52,8 @@ export interface Config {
   apiToken: string;
   /** True when no real token is set, so only this machine may call the API. */
   loopbackOnly: boolean;
+  /** The header in which the host in front of us puts the visitor's address. Null when there is no such host. */
+  clientIpHeader: string | null;
   anthropicApiKey: string | null;
   deepgramApiKey: string | null;
   twilio: TwilioConfig | null;
@@ -91,6 +94,7 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
     webOrigin: env.WEB_ORIGIN ?? "http://localhost:3000",
     apiToken: env.INTERNAL_API_TOKEN ?? DEV_TOKEN,
     loopbackOnly: !hasToken,
+    clientIpHeader: env.CLIENT_IP_HEADER ?? null,
     anthropicApiKey: env.ANTHROPIC_API_KEY ?? null,
     deepgramApiKey: env.DEEPGRAM_API_KEY ?? null,
     twilio: twilioConfig(env),

@@ -33,3 +33,4 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6) | Applied it, and closed the three wordings it still missed |
 | Wed Dec 23 | Claude Code (Opus 5.6) | Limited how many pieces one message may come in, and ended listening with the call. Both found by the separate reviewer |
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Callbacks no longer mistake "two or three hours", an address or "have a lovely weekend" for another visit time |
+| Wed Dec 23 | Claude Code (Opus 5.6) | A limit on requests and open lines for each address, and the files and steps for hosting on Fly.io and Vercel (not deployed) |

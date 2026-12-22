@@ -28,6 +28,7 @@ fixed. Its verdict: nothing it found should hold up a public demo with "call me"
 - [ ] `CALL_ME_ENABLED` stays `false`. Nobody checks that a number belongs to the visitor who types it.
 - [ ] Twilio voice geographic permissions allow only the countries we mean to call. Puerto Rico and Alaska share +1.
 - [ ] Spend limits are set in both consoles.
+- [ ] `CLIENT_IP_HEADER` is set, and the check in `docs/DEPLOY.md` shows a visitor can't fake their address.
 
 ## Must fix before businesses get their own numbers
 
@@ -45,8 +46,9 @@ fixed. Its verdict: nothing it found should hold up a public demo with "call me"
 - On a callback, a day or time that isn't the owner's is stopped and theirs is said instead. Any bare hour counts as a
   time ("No, it's 5"), but it only knows the wordings we and the reviewer thought of, in English, Hindi and Spanish.
 - Every connection has one limit (`apps/voice/src/limits/sockets.ts`), and one that breaks a rule is cut in a second.
-- Nothing here limits how many connections one address opens, or a flood of ordinary web requests. The host in front of
-  the voice server has to do that.
+- One address may make 120 requests a minute and keep 12 lines open (`apps/voice/src/limits/addresses.ts`), but only when
+  `CLIENT_IP_HEADER` names a header the host sets itself. Checked through the Cloudflare tunnel: 120 of 130 got through,
+  and made-up addresses were refused. IPv4 and IPv6 count apart, so one visitor can have both shares. A flood from many networks at once is still the host's job.
 - On a callback, "tomorrow at 3:30" is replaced by the owner's own wording even when it's right, because the rule doesn't
   know today's date. The customer still hears the correct time.
 - Telling a recording from a person is a guess. When unsure, the owner is told so and can have the customer

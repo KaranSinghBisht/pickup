@@ -25,6 +25,8 @@ Twilio has to reach the voice server, so for real calls from your own machine:
 
 `pnpm eval --claude` runs the scripted callers against the real model. It costs about 12 cents.
 
+To put it online, follow [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Layout
 
 | Folder | What it holds |

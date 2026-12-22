@@ -11,6 +11,7 @@ import { addErrorHandling } from "./http/errors.js";
 import { addBusinessRoutes } from "./http/routes/businesses.js";
 import { addCallRoutes } from "./http/routes/calls.js";
 import type { Services } from "./http/services.js";
+import { limitAddresses } from "./limits/addresses.js";
 import type { DailyLimits } from "./limits/daily.js";
 import { OneTimeTokens } from "./limits/one-time.js";
 import { limitFrames } from "./limits/sockets.js";
@@ -72,6 +73,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(formbody);
   await app.register(websocket, { options: { maxPayload: MESSAGE_LIMIT, maxFragments: MAX_FRAGMENTS } });
   app.websocketServer.on("connection", limitFrames);
+  limitAddresses(app, config);
   app.addHook("onRequest", async (request) => {
     if (request.routeOptions.url?.startsWith("/api/")) requireToken(request, config);
   });

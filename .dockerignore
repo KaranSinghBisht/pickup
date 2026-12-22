@@ -1,0 +1,10 @@
+# Only what the voice server needs. The .env file must never end up in an image.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/web/package.json
+!apps/voice/package.json
+!apps/voice/src
+!packages/core/package.json
+!packages/core/src

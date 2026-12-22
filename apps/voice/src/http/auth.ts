@@ -23,12 +23,15 @@ function isThisMachine(request: FastifyRequest): boolean {
   return LOOPBACK.has(request.ip) && LOCAL_HOSTS.has(host) && !cameThroughProxy;
 }
 
-export function requireToken(request: FastifyRequest, config: Config): void {
+/** True for our own website, which is the only one that knows the token. */
+export function hasToken(request: FastifyRequest, config: Config): boolean {
   const given = request.headers.authorization?.replace(/^Bearer /, "") ?? "";
   const matches = timingSafeEqual(digest(given), digest(config.apiToken));
-  if (!matches || (config.loopbackOnly && !isThisMachine(request))) {
-    throw new AppError("unauthorised", 401, "This request isn't allowed.");
-  }
+  return matches && (!config.loopbackOnly || isThisMachine(request));
+}
+
+export function requireToken(request: FastifyRequest, config: Config): void {
+  if (!hasToken(request, config)) throw new AppError("unauthorised", 401, "This request isn't allowed.");
 }
 
 /**

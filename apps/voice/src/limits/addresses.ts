@@ -1,0 +1,49 @@
+import { isIP } from "node:net";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Config } from "../config.js";
+import { AppError } from "../errors.js";
+import { hasToken } from "../http/auth.js";
+import { Slots } from "./slots.js";
+import { networkOf } from "./visitors.js";
+import { SlidingWindow } from "./window.js";
+
+const MINUTE = 60_000;
+/** A page opens one connection for each practice call, and nothing else. */
+const REQUESTS = 120;
+/** Every phone call comes from a few of Twilio's addresses, at about four requests a call. */
+const PHONE_REQUESTS = 600;
+const OPEN_LINES = 12;
+const OPEN_LINES_OVERALL = 200;
+
+const tooMany = () => new AppError("too_many", 429, "That's a lot of requests at once. Please try again in a minute.");
+
+/** Null for requests that didn't come through the host's front door, such as its own health checks. */
+function addressOf(request: FastifyRequest, header: string): string | null {
+  const address = request.headers[header];
+  return typeof address === "string" && isIP(address) ? networkOf(address, 4) : null;
+}
+
+/**
+ * Limits what one address can ask of this server. It needs a header that the host
+ * in front of us sets itself, because a header the visitor can write limits nobody.
+ * Our own website is left out: it carries the token, and has its own limits per visitor.
+ */
+export function limitAddresses(app: FastifyInstance, config: Config): void {
+  const { clientIpHeader: header } = config;
+  if (!header) return;
+  const requests = new SlidingWindow(REQUESTS, MINUTE);
+  const phoneRequests = new SlidingWindow(PHONE_REQUESTS, MINUTE);
+  const lines = new Slots(OPEN_LINES, OPEN_LINES_OVERALL);
+
+  app.addHook("onRequest", async (request) => {
+    const address = addressOf(request, header);
+    if (address === null || hasToken(request, config)) return;
+    // Lines from Twilio are signed, which is checked before they open.
+    const isPhone = request.routeOptions.url?.startsWith("/twilio/") ?? false;
+    if (!(isPhone ? phoneRequests : requests).take(address)) throw tooMany();
+    if (isPhone || request.headers.upgrade === undefined) return;
+    const leave = lines.take(address);
+    if (!leave) throw tooMany();
+    request.raw.socket.once("close", leave);
+  });
+}

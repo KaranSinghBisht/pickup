@@ -41,7 +41,7 @@ async function main(): Promise<void> {
   }
   // Without a public address there is nothing outside this machine to answer.
   await app.listen({ port: config.port, host: config.publicUrl ? "0.0.0.0" : "127.0.0.1" });
-  app.log.info({ brain: brain.kind, phone: phone !== null, speech: speech !== null, interrupted, deleted }, "Pickup's voice server is ready");
+  app.log.info({ brain: brain.kind, phone: phone !== null, speech: speech !== null, limitsAddresses: config.clientIpHeader !== null, interrupted, deleted }, "Pickup's voice server is ready");
 }
 
 await main();

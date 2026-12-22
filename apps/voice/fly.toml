@@ -1,0 +1,46 @@
+# The voice server on Fly.io. docs/DEPLOY.md has the steps. Keys are set with "fly secrets", never here.
+app = "pickup-voice"
+primary_region = "iad" # Next to Twilio's US servers and Claude
+
+# Calls in progress are written up before the server stops.
+kill_signal = "SIGTERM"
+kill_timeout = "30s"
+
+[env]
+  VOICE_PORT = "8787"
+  DATA_DIR = "/data"
+  CLIENT_IP_HEADER = "fly-client-ip"
+  CALL_ME_ENABLED = "false"
+  CAP_MODEL_USD_PER_DAY = "3"
+  CAP_CALL_MINUTES_PER_DAY = "60"
+  CAP_CALLS_PER_CALLER_PER_DAY = "5"
+  CAP_CALL_SECONDS = "360"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  # A sleeping server can't answer the phone. One machine only, because the data is one file on one disk.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+[[mounts]]
+  source = "pickup_data"
+  destination = "/data"
+  initial_size = "1gb"
