@@ -218,7 +218,8 @@ describe("practice calls at the same time", () => {
   });
   const start = async () => (current = await testApp());
   const owner = (number: number) => `${String(number).padStart(8, "0")}-1111-4111-8111-111111111111`;
-  const practise = ({ api }: TestApp, who = OWNER) => api("POST", "/api/practice", { businessId: "demo" }, who);
+  const address = (number: number) => `203.0.113.${number}`;
+  const practise = ({ api }: TestApp, who = OWNER, ip?: string) => api("POST", "/api/practice", { businessId: "demo" }, who, ip);
 
   async function join({ app }: TestApp, body: unknown) {
     const url = new URL(PracticeSession.parse(body).url);
@@ -249,7 +250,20 @@ describe("practice calls at the same time", () => {
 
   it("are limited to ten overall", async () => {
     const line = await start();
-    for (let number = 0; number < 10; number += 1) await join(line, (await practise(line, owner(number))).body);
-    expect((await practise(line, owner(99))).body.error.code).toBe("practice_busy");
+    for (let number = 0; number < 10; number += 1) await join(line, (await practise(line, owner(number), address(number))).body);
+    expect((await practise(line, owner(99), address(99))).body.error.code).toBe("practice_busy");
+  });
+
+  it("are limited to four for one address, however many visitors it claims to be", async () => {
+    const line = await start();
+    const links = [];
+    for (let number = 0; number < 6; number += 1) links.push((await practise(line, owner(number), address(1))).body);
+    for (const link of links) await join(line, link);
+    await waitFor(() => sockets.filter((socket) => socket.readyState === socket.CLOSED).length === 2);
+    expect(sockets.map((socket) => socket.readyState === socket.OPEN)).toEqual([true, true, true, true, false, false]);
+    expect((await practise(line, owner(7), address(1))).body.error.code).toBe("practice_busy");
+    expect((await practise(line, owner(7), address(2))).status).toBe(200);
+    sockets[0]?.terminate();
+    await waitFor(async () => (await practise(line, owner(7), address(1))).status === 200);
   });
 });

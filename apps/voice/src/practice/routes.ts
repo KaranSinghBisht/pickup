@@ -10,16 +10,16 @@ import { AppError, notFound } from "../errors.js";
 import { openBusiness, openCall } from "../http/access.js";
 import { countedVisitor } from "../http/auth.js";
 import type { Services } from "../http/services.js";
+import type { Visitor } from "../limits/visitors.js";
 
 export interface PracticeTicket {
   callId: string;
   businessId: string;
-  visitorId: string;
+  visitor: Visitor;
   parentId: string | null;
 }
 
 export const PRACTICE_TOKEN_MS = 60_000;
-export const PRACTICE_AT_ONCE = { perVisitor: 2, overall: 10 };
 const TOO_MANY_OPEN = "Too many practice calls are open right now. End one, or try again in a minute.";
 const NORMAL = 1000;
 const POLICY_VIOLATION = 1008;
@@ -63,10 +63,10 @@ export function addPracticeRoutes(app: FastifyInstance, services: Services): voi
       if (call.businessId !== business.id) throw notFound("call");
       requireDecided(call);
     }
-    if (!practising.hasRoom(visitor.ownerId)) throw new AppError("practice_busy", 429, TOO_MANY_OPEN);
+    if (!practising.hasRoom(visitor)) throw new AppError("practice_busy", 429, TOO_MANY_OPEN);
     visitors.takePractice(visitor);
     const callId = newCallId();
-    const token = practice.issue({ callId, businessId, visitorId: visitor.ownerId, parentId: callbackFor ?? null });
+    const token = practice.issue({ callId, businessId, visitor, parentId: callbackFor ?? null });
     return { url: `${socketAddress(config, request)}/practice?token=${token}`, callId };
   });
 
@@ -94,7 +94,7 @@ function connect(services: Services, socket: WebSocket, request: FastifyRequest)
   const ticket = typeof token === "string" ? services.practice.take(token) : null;
   if (!ticket) return refuse(socket, "This practice call has expired. Start a new one.");
   // Counted here too, because links can be collected first and opened together.
-  const leave = services.practising.take(ticket.visitorId);
+  const leave = services.practising.take(ticket.visitor);
   if (!leave) return refuse(socket, TOO_MANY_OPEN);
   socket.once("close", leave);
   bindSocket(socket, () => startPractice(services, ticket, practiceWire(socket)), request.log);
@@ -108,7 +108,7 @@ async function startPractice({ store, calls }: Services, ticket: PracticeTicket,
     id: ticket.callId,
     business,
     channel: "practice",
-    visitorId: ticket.visitorId,
+    visitorId: ticket.visitor.ownerId,
     wire,
     admission: null,
     // Checked again: another tab may have started the same callback since the token was made.
