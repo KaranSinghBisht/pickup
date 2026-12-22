@@ -1,7 +1,8 @@
 # Security notes
 
 Reviewed Tue Dec 22, 2026 by a separate agent, which tried attacks against fakes of Twilio and Claude. No real call or
-model request was part of it.
+model request was part of it. Checked again Wed Dec 23 after the first real Claude conversations: three medium and four
+low findings, fixed the same night and tested by the author, not yet re-checked by the reviewer.
 
 ## How the money is protected
 
@@ -30,6 +31,10 @@ model request was part of it.
 
 ## Known and accepted for now
 
-- Limits per address use the full IPv6 address, so someone with a whole block can rotate through it.
+- Limits per address count an IPv6 /64 as one, and new businesses also count a /48 (60 a day). Someone with many
+  separate networks can still get past them and fill our 1,000 places, which refuses new sign-ups but deletes nothing.
+- On a callback, a day or time that isn't the owner's is stopped and theirs is said instead. It reads the ways of
+  saying a time that we thought of, in English, Hindi and Spanish.
+- Telling a recording from a person is a guess. When unsure, the owner is told so and can try again.
 - The price and promise rules are word patterns. They blocked every lie in our tests, which we wrote ourselves; new
   wording can get through.

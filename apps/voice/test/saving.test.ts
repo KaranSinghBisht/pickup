@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { VisitorLimits, type Visitor } from "../src/limits/visitors.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { networkOf, VisitorLimits, type Visitor } from "../src/limits/visitors.js";
 import { testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
 import { OWNER, profile, STRANGER } from "./helpers.js";
 
@@ -63,6 +63,47 @@ describe("new businesses in one hour", () => {
     expect(tries.filter(Boolean)).toHaveLength(15);
     expect(() => limits.takeSave({ ownerId: "v1", ip: "203.0.113.7" })).not.toThrow();
   });
+});
+
+describe("new businesses in one day", () => {
+  afterEach(() => void vi.useRealTimers());
+
+  /** How many get in when each address tries once an hour for a day, from first to last. */
+  function letIn(addresses: string[]): number {
+    vi.useFakeTimers({ now: new Date("2026-12-23T00:00:00Z") });
+    const limits = new VisitorLimits();
+    let count = 0;
+    for (let hour = 0; hour < 23; hour += 1) {
+      for (const [index, ip] of addresses.entries()) {
+        try {
+          limits.takeNewBusiness({ ownerId: `v${hour}-${index}`, ip });
+          count += 1;
+        } catch (error) {
+          expect(error).toMatchObject({ code: "too_many" });
+        }
+      }
+      vi.advanceTimersByTime(60 * 60 * 1000);
+    }
+    return count;
+  }
+
+  it("are few for one address", () => expect(letIn(["203.0.113.7", "203.0.113.7"])).toBe(20));
+  it("are few for one home's worth of IPv6 addresses", () =>
+    expect(letIn(Array.from({ length: 50 }, (_, index) => `2001:db8:1:2::${index.toString(16)}`))).toBe(20));
+  it("are limited for a whole block of IPv6 homes", () =>
+    expect(letIn(Array.from({ length: 50 }, (_, index) => `2001:db8:1:${index.toString(16)}::1`))).toBe(60));
+});
+
+describe("the network an address belongs to", () => {
+  it.each([
+    ["203.0.113.7", "203.0.113.7"],
+    ["::ffff:203.0.113.7", "203.0.113.7"],
+    ["2001:0DB8:1:2:3:4:5:6", "2001:db8:1:2"],
+    ["2001:db8::1", "2001:db8:0:0"],
+    ["2001:db8:1:2::", "2001:db8:1:2"],
+    ["::1", "0:0:0:0"],
+    ["fe80::1%en0", "fe80:0:0:0"],
+  ])("%s is in %s", (ip, network) => expect(networkOf(ip, 4)).toBe(network));
 });
 
 describe("saves in one hour", () => {

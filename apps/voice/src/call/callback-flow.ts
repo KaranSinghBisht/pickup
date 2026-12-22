@@ -37,8 +37,10 @@ export class CallbackFlow {
       return { say: lines.recording, ends: true };
     }
     if (this.result?.outcome === "no_answer") {
-      // Someone spoke up after all. "No, I'm here!" isn't a no to the plan, so ask again.
+      // Someone may have spoken up after all, or the recording has more to say. "No, I'm here!" isn't a no
+      // to the plan, so ask again, and only a clear answer counts.
       this.result = null;
+      this.mayBeRecording = true;
       return { say: this.plan.spokenPlan, ends: false };
     }
     if (soundsRecorded(words)) return this.handleDoubt(words, lang);

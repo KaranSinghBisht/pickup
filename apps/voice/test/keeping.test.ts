@@ -58,7 +58,7 @@ describe("the most businesses we keep", () => {
     const at = new Date().toISOString();
     for (let index = 0; index < 1_000; index += 1) await line.store.saveBusiness(business({ id: `b${index}`, ownerId: "x", createdAt: at, updatedAt: at }));
     const refused = await line.api("POST", "/api/businesses", { profile: profile() });
-    expect(refused).toMatchObject({ status: 503, body: { error: { code: "store_full", message: expect.stringContaining("tomorrow") } } });
+    expect(refused).toMatchObject({ status: 503, body: { error: { code: "store_full", message: expect.stringContaining("demo line") } } });
     await line.app.close();
   });
 });
@@ -88,6 +88,13 @@ describe("the most calls we keep", () => {
     await store.saveCall(called("quiet visitor", DEMO_BUSINESS_ID, 9, { visitorId: "quiet" }));
     for (const index of [1, 2, 3]) await store.saveCall(called(`busy ${index}`, DEMO_BUSINESS_ID, 1 - index / 10, { visitorId: "busy" }));
     expect(await callsLeft(store, ["quiet visitor", "busy 1", "busy 2", "busy 3"])).toEqual(["quiet visitor", "busy 2", "busy 3"]);
+  });
+
+  it("drops tries of the shared demo before an owner's practice calls, even from many visitors", async () => {
+    const store = new MemoryStore(6);
+    for (const index of [1, 2, 3]) await store.saveCall(called(`owner ${index}`, "a", 9 - index));
+    for (const index of [1, 2, 3, 4, 5, 6]) await store.saveCall(called(`try ${index}`, DEMO_BUSINESS_ID, 1 - index / 10, { visitorId: `v${index}` }));
+    expect(await callsLeft(store, ["owner 1", "owner 2", "owner 3", "try 3", "try 4"])).toEqual(["owner 1", "owner 2", "owner 3", "try 4"]);
   });
 
   it("never drops a call in progress, or one whose customer is being phoned", async () => {

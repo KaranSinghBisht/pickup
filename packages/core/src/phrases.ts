@@ -11,6 +11,8 @@ export interface Phrases {
   invite: string;
   priceDeferral(owner: string): string;
   promiseDeferral(owner: string): string;
+  /** Said on a callback in place of any other time or promise. */
+  ownersTime(owner: string, time: string): string;
   emergency: Record<EmergencyKind, (number: string) => string>;
   emergencyFollowUp(owner: string): string;
   /** For the owner's message: the danger that was reported and what the caller was told to do. */
@@ -29,6 +31,7 @@ const en: Phrases = {
   invite: "You can also speak in English.",
   priceDeferral: (owner) => `${owner} will confirm the price with you directly.`,
   promiseDeferral: (owner) => `I'll pass that on as a request, and ${owner} will confirm it with you.`,
+  ownersTime: (owner, time) => `The time ${owner} gave is ${time}.`,
   emergency: {
     gas: (n) => `This sounds dangerous. Please get everyone outside now, don't touch any switches, and call ${n}.`,
     fire: (n) => `Please get everyone out now and call ${n}.`,
@@ -73,6 +76,7 @@ const hi: Phrases = {
   invite: "आप हिंदी में भी बात कर सकते हैं।",
   priceDeferral: (owner) => `कीमत आपको सीधे ${owner} से पता चलेगी।`,
   promiseDeferral: (owner) => `यह अनुरोध ${owner} तक पहुँचा दिया जाएगा, और वहीं से इसकी पुष्टि होगी।`,
+  ownersTime: (owner, time) => `${owner} का दिया हुआ समय यह है: ${time}।`,
   emergency: {
     gas: (n) => `यह ख़तरनाक हो सकता है। सबको तुरंत बाहर ले जाइए, कोई स्विच मत छुइए, और ${n} पर कॉल कीजिए।`,
     fire: (n) => `सबको तुरंत बाहर निकालिए और ${n} पर कॉल कीजिए।`,
@@ -117,6 +121,8 @@ const es: Phrases = {
   invite: "También puede hablar en español.",
   priceDeferral: (owner) => `${owner} le confirmará el precio directamente.`,
   promiseDeferral: (owner) => `Lo paso como solicitud, y ${owner} se lo confirmará.`,
+  // "p. m." brings its own full stop.
+  ownersTime: (owner, time) => `La hora que indicó ${owner} es el ${time.replace(/\.$/, "")}.`,
   emergency: {
     gas: (n) => `Esto puede ser peligroso. Salgan todos ahora, no toquen ningún interruptor y llame al ${n}.`,
     fire: (n) => `Salgan todos ahora y llame al ${n}.`,

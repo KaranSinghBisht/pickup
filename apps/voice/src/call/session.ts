@@ -231,16 +231,19 @@ export class CallSession {
     return { profile, history, lang: this.lang, channel: call.channel, knowsNumber, callback: callback?.flow.plan ?? null, signal };
   }
 
-  /** When the owner said they'd come, in the language being spoken now. */
-  private plannedVisit(): string | null {
+  /** The time the owner chose, in the language being spoken now. */
+  private ownersTime(): string | null {
     const plan = this.options.callback?.flow.plan;
-    if (plan?.decision !== "accept" || !plan.when) return null;
+    if (!plan?.when) return null;
     return spokenTime(plan.when, this.lang, this.options.profile.timezone, this.now());
   }
 
   private newUtterance(onFirstWords: () => void): Utterance {
     const { profile, wire } = this.options;
-    const gate = new ReplyGate({ profile, lang: this.lang, plannedVisit: this.plannedVisit(), now: this.now });
+    const ownersTime = this.ownersTime();
+    // Only a job they took means a visit. Otherwise the time is for a phone call.
+    const plannedVisit = this.options.callback?.flow.plan.decision === "accept" ? ownersTime : null;
+    const gate = new ReplyGate({ profile, lang: this.lang, plannedVisit, ownersTime, now: this.now });
     this.speaking = new Utterance({
       wire,
       transcript: this.transcript,

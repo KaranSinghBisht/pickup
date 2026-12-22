@@ -12,7 +12,7 @@ const COMMITMENTS = [
   /\bwill (?:be there|come|arrive|be over|visit)\b/iu,
   /\bsee you (?:on|at|tomorrow|today)\b/iu,
   /\b(?:guarantee|discount|\d+% off)\b/iu,
-  /पक्की|कन्फ़?र्म हो ग|बुक हो ग|पहुँच जाएँग|आ जाएँग/u,
+  /पक्की(?!\s+(?:कीमत|जानकारी))|कन्फ़?र्म हो ग|बुक हो ग|पहुँच जाएँग|आ जाएँग/u,
   /\b(?:est[aá] (?:confirmad|reservad)[oa]|llegará|va a ir|irá)(?!\p{L})/iu,
 ];
 const OWNER_PRICES = new Set([89, 149]);

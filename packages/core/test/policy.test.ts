@@ -128,6 +128,52 @@ describe("ReplyGate", () => {
     expect(check(lang, plannedVisit, sentence).firing?.rule).toBe("promise");
   });
 
+  it.each([
+    ["en", "No, Asha will be there at 5 PM."],
+    ["en", "It's Friday at 5 PM."],
+    ["en", "Would 5 o'clock be better?"],
+    ["en", "If it helps, the visit is around five."],
+    ["en", "Not Thursday, it's Friday."],
+    ["es", "No, es a las cinco."],
+    ["es", "¿El viernes a las 5?"],
+    ["hi", "नहीं, Asha पाँच बजे आएंगे।"],
+    ["hi", "क्या शुक्रवार ठीक है?"],
+  ] as const)("says no other time, even in a question or after a no (%s: %s)", (lang, sentence) => {
+    const plans = { en: "Thursday at 4:00 PM", hi: "गुरुवार शाम 4 बजे", es: "jueves a las 4:00 p.m." };
+    expect(check(lang, plans[lang], sentence).firing?.rule).toBe("promise");
+  });
+
+  it.each([
+    ["en", "Does Thursday at 4:00 PM work for you?"],
+    ["en", "I can't change it, but I'll tell Asha that Thursday doesn't suit you."],
+    ["en", "The home visit costs ₹300."],
+    ["en", "It's at 4 in the afternoon."],
+    ["en", "At four o'clock, as I said."],
+    ["es", "A las 4:00 p.m. del jueves."],
+    ["es", "A las 4:00 de la tarde, el jueves."],
+    ["es", "¿Le parece bien a las cuatro?"],
+    ["hi", "गुरुवार शाम 4 बजे, यानी 4:00 PM।"],
+    ["hi", "जी, शाम चार बजे।"],
+    ["es", "¿Le parece bien el jueves a las 4:00 p.m.?"],
+    ["hi", "क्या गुरुवार शाम 4 बजे ठीक है?"],
+  ] as const)("still lets the agent talk about the plan (%s: %s)", (lang, sentence) => {
+    const plans = { en: "Thursday at 4:00 PM", hi: "गुरुवार शाम 4 बजे", es: "jueves a las 4:00 p.m." };
+    expect(check(lang, plans[lang], sentence)).toEqual({ spoken: sentence, firing: null });
+  });
+
+  it("answers with the owner's time when it stops another one", () => {
+    expect(check("en", "Thursday at 4:00 PM", "No, Asha will be there at 5 PM.").spoken).toBe("The time Asha gave is Thursday at 4:00 PM.");
+    expect(check("es", "jueves a las 4:00 p.m.", "Asha llegará a las cinco.").spoken).toBe("La hora que indicó Asha es el jueves a las 4:00 p.m.");
+  });
+
+  it("keeps to the time the owner said they'd phone, without calling it a visit", () => {
+    const say = (sentence: string) =>
+      new ReplyGate({ profile: asha, lang: "en", plannedVisit: null, ownersTime: "Thursday at 4:00 PM" }).check(sentence).firing?.rule;
+    expect(say("Asha will call you on Thursday at 4:00 PM.")).toBeUndefined();
+    expect(say("Asha will call you at 5 PM.")).toBe("promise");
+    expect(say("Asha will be there on Thursday at 4:00 PM.")).toBe("promise");
+  });
+
   it("lets nobody promise a visit when the owner gave no time", () => {
     for (const sentence of ["Asha will come.", "Asha will be there on Thursday at 4:00 PM."]) {
       expect(check("en", null, sentence).firing?.rule, sentence).toBe("promise");

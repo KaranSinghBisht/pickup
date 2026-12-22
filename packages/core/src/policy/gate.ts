@@ -3,7 +3,7 @@ import type { RuleFiring, RuleName } from "../call.ts";
 import type { LanguageCode } from "../languages.ts";
 import { PHRASES } from "../phrases.ts";
 import { priceProblem } from "./money.ts";
-import { repeatsPlan } from "./plan.ts";
+import { otherTime, repeatsPlan } from "./plan.ts";
 import { promiseProblem } from "./promises.ts";
 
 export interface GateContext {
@@ -11,6 +11,8 @@ export interface GateContext {
   lang: LanguageCode;
   /** The day and time the owner said they'd come, worded in `lang`. Null unless they accepted the job and gave one. */
   plannedVisit: string | null;
+  /** The day and time the owner chose for a visit or a call, worded in `lang`. No other time may be said. */
+  ownersTime?: string | null;
   now?: () => Date;
 }
 
@@ -27,14 +29,22 @@ export class ReplyGate {
   constructor(private readonly context: GateContext) {}
 
   check(sentence: string): GateResult {
-    const { profile, lang, plannedVisit } = this.context;
+    const { profile, lang, plannedVisit, ownersTime = plannedVisit } = this.context;
     const phrases = PHRASES[lang];
     const price = priceProblem(sentence, profile);
     if (price) return this.replace("price", sentence, phrases.priceDeferral(profile.ownerName), price);
-    const promise = promiseProblem(sentence);
-    const isOwnersPlan = plannedVisit !== null && repeatsPlan(sentence, plannedVisit, profile.ownerName, lang);
-    if (promise && !isOwnersPlan) return this.replace("promise", sentence, phrases.promiseDeferral(profile.ownerName), promise);
-    return { spoken: sentence, firing: null };
+    const promise = this.promiseIn(sentence);
+    if (!promise) return { spoken: sentence, firing: null };
+    const instead = ownersTime === null ? phrases.promiseDeferral(profile.ownerName) : phrases.ownersTime(profile.ownerName, ownersTime);
+    return this.replace("promise", sentence, instead, promise);
+  }
+
+  /** What the sentence says that only the owner can, or a time that isn't the one they chose. */
+  private promiseIn(sentence: string): string | null {
+    const { profile, lang, plannedVisit, ownersTime = plannedVisit } = this.context;
+    if (plannedVisit !== null && repeatsPlan(sentence, plannedVisit, profile.ownerName, lang)) return null;
+    const wrongTime = ownersTime === null ? null : otherTime(sentence, ownersTime);
+    return wrongTime ? `The owner chose another time: "${wrongTime}"` : promiseProblem(sentence);
   }
 
   private replace(rule: RuleName, original: string, replacement: string, reason: string): GateResult {

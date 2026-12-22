@@ -1,4 +1,5 @@
 import type { LanguageCode } from "../languages.ts";
+import { clocksIn, daysIn, sameClock } from "./clock.ts";
 import { normalise } from "./text.ts";
 
 /** Plain words for a visit. Anything else, such as "definitely", "booked" or "seven", isn't the owner's. */
@@ -32,4 +33,17 @@ export function repeatsPlan(sentence: string, plannedVisit: string, ownerName: s
   if (planned.length === 0 || start === -1) return false;
   const plain = new Set([ownerName, PLAIN_WORDS[lang]].flatMap(wordsIn));
   return [...words.slice(0, start), ...words.slice(start + planned.length)].every((word) => plain.has(word));
+}
+
+/**
+ * The day or time in a sentence that isn't the owner's, or null. Unlike a promise,
+ * it counts in a question or after a "no": a customer who hears "5 PM" remembers 5 PM.
+ */
+export function otherTime(sentence: string, ownersTime: string): string | null {
+  const [words, planned] = [wordsIn(sentence), wordsIn(ownersTime)];
+  const [ownersClock] = clocksIn(planned);
+  const clock = clocksIn(words).find((said) => !ownersClock || !sameClock(said, ownersClock));
+  if (clock) return `${clock.hour}:${String(clock.minute).padStart(2, "0")}${clock.half ? ` ${clock.half}` : ""}`;
+  const ownersDays = daysIn(planned);
+  return daysIn(words).find((day) => !ownersDays.includes(day)) ?? null;
 }

@@ -33,12 +33,21 @@ function nextToDrop(calls: CallRecord[]): CallRecord | undefined {
   return most.sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0];
 }
 
-/** Makes room for one more call. Customers' phone calls go only once there's nothing else to drop. */
+/**
+ * What may go to make room, least missed first: visitors' tries of the shared demo,
+ * then owners' practice calls, then customers' phone calls.
+ */
+function droppable(calls: CallRecord[]): CallRecord[] {
+  const practice = calls.filter(({ channel }) => channel !== "phone");
+  const demo = practice.filter(({ businessId }) => businessId === DEMO_BUSINESS_ID);
+  return [demo, practice].find((group) => group.length > 0) ?? calls;
+}
+
+/** Makes room for one more call. */
 export function makeRoomForCall(data: Snapshot, mostCalls: number): void {
   while (Object.keys(data.calls).length >= mostCalls) {
     const finished = Object.values(data.calls).filter((call) => !isUnfinished(call));
-    const practice = finished.filter(({ channel }) => channel !== "phone");
-    const dropped = nextToDrop(practice.length > 0 ? practice : finished);
+    const dropped = nextToDrop(droppable(finished));
     if (!dropped) return;
     delete data.calls[dropped.id];
   }

@@ -57,7 +57,7 @@ export function addBusinessRoutes(app: FastifyInstance, services: Services): voi
     if (result === "added") return business;
     if (result === "owner_full") throw new AppError("too_many", 409, "You've set up as many businesses as we allow for now.");
     request.log.warn({ most: MOST_BUSINESSES.overall }, "No room for another business");
-    throw new AppError("store_full", 503, "We can't take on new businesses right now. Please try again tomorrow.");
+    throw new AppError("store_full", 503, "We can't take on new businesses right now. You can still try the demo line.");
   });
 
   app.get<ById>("/api/businesses/:id", (request) => openBusiness(store, request.params.id, visitorOf(request).ownerId));

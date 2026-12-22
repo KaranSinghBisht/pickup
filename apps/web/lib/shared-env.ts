@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
 /** Both apps share one .env at the top of the repo. The web app takes only these from it, never the paid keys. */
-const SHARED_NAMES = ["INTERNAL_API_TOKEN", "VOICE_INTERNAL_URL", "VOICE_PUBLIC_URL"] as const;
+const SHARED_NAMES = ["INTERNAL_API_TOKEN", "VOICE_INTERNAL_URL", "VOICE_PUBLIC_URL", "WEB_ORIGIN"] as const;
 
 type Env = Record<string, string | undefined>;
 

@@ -56,8 +56,14 @@ const EITHER = [
   "I can't take your call right now",
   "Hola, no puedo atender su llamada. Deje su mensaje.",
   "अभी बात नहीं हो सकती, अपना संदेश छोड़ दीजिए",
+  "I'm not available, leave your details",
+  "Hi, if you record your name and reason for calling, I'll see if this person is available.",
+  "To page this person, press five now.",
+  "Para dejar un mensaje, marque uno.",
+  "Diga su nombre y el motivo de su llamada.",
+  "संदेश छोड़ने के लिए एक दबाएँ",
 ];
-const ANSWERS = ["Yes, that works", "Sí, perfecto", "No puedo el jueves, mejor el viernes", "हाँ, ठीक है", "I'm not available right now, can you do Friday?"];
+const ANSWERS = ["Yes, that works", "Sí, perfecto", "No puedo el jueves, mejor el viernes", "हाँ, ठीक है", "I'm not available right now, can you do Friday?", "Who's calling?", "What's the reason for your call?", "¿Cuál es el motivo de su llamada?"];
 
 describe("telling a recorded greeting from a person", () => {
   it.each(EITHER)("isn't sure about: %s", (words) => {
@@ -105,12 +111,12 @@ describe("a greeting on a call back", () => {
     expect(await decision()).toMatchObject({ status: "done", outcome: "agreed" });
   });
 
-  it("isn't blamed on a person who then says something we can't place", async () => {
+  it.each(["Hang on, let me get a pen", "To page this person, press five now."])("leaves us unsure when what follows isn't an answer (%s)", async (next) => {
     const { line, decision } = await phoneBack(() => 60_000);
     await line.say(GREETINGS[0] ?? "");
-    await line.say("Hang on, let me get a pen");
+    await line.say(next);
     await line.session.close();
-    expect(await decision()).toMatchObject({ outcome: "unclear", customerReply: "Hang on, let me get a pen" });
+    expect(await decision()).toMatchObject({ status: "failed", outcome: "maybe_recording", customerReply: null });
   });
 
   it.each([
