@@ -1,36 +1,63 @@
-import type Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
-import { WRITING_MODEL } from "./cost.js";
-import type { RecordUsage } from "./live.js";
-
-const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+import type { Reserve } from "../../limits/daily.js";
+import { costOf, worstCost } from "./cost.js";
 
 export interface WritingTask<T> {
+  model: string;
   schema: z.ZodType<T>;
   system: string;
   input: string;
+  maxTokens: number;
   timeoutMs: number;
+  /** Extra tries after the API fails. Each one sets aside its own money. */
   retries: number;
+  thinking?: { type: "disabled" };
 }
 
-/** One structured answer from the writing model, or an error the caller can recover from. */
-export async function writeStructured<T>(client: Anthropic, task: WritingTask<T>, record: RecordUsage): Promise<T> {
-  const response = await client.beta.messages.parse(
-    {
-      model: WRITING_MODEL,
-      max_tokens: 16_000,
-      betas: [FALLBACK_BETA],
-      fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(task.schema) },
-      system: task.system,
-      messages: [{ role: "user", content: task.input }],
-    },
-    { timeout: task.timeoutMs, maxRetries: task.retries },
-  );
-  await record(WRITING_MODEL, response.usage);
-  if (response.stop_reason !== "end_turn" || response.parsed_output === null) {
-    throw new Error(`No usable answer from Claude: ${response.stop_reason}`);
+const RETRY_AFTER_MS = 500;
+
+function readAnswer<T>(response: Anthropic.Message, schema: z.ZodType<T>): T {
+  if (response.stop_reason !== "end_turn") throw new Error(`No usable answer from Claude: ${response.stop_reason}`);
+  const text = response.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+  return schema.parse(JSON.parse(text));
+}
+
+/** Asks once. The cost is recorded before the answer is read, because an unreadable one costs the same. */
+async function askOnce<T>(client: Anthropic, task: WritingTask<T>, reserve: Reserve): Promise<T> {
+  const { model, schema, system, input, maxTokens, timeoutMs, thinking } = task;
+  const request = {
+    model,
+    max_tokens: maxTokens,
+    ...(thinking && { thinking }),
+    output_config: { effort: "low" as const, format: zodOutputFormat(schema) },
+    system,
+    messages: [{ role: "user" as const, content: input }],
+  };
+  const spending = await reserve(worstCost(request));
+  let cost: number | null = null;
+  try {
+    // No SDK retries: it would hide the tries that failed, and they may cost money too.
+    const response = await client.messages.create(request, { timeout: timeoutMs, maxRetries: 0 });
+    cost = costOf(model, response.usage);
+    return readAnswer(response, schema);
+  } finally {
+    await spending.settle(cost);
   }
-  return response.parsed_output;
+}
+
+/**
+ * One structured answer, or an error the caller can recover from. It names no
+ * fallback models: Anthropic picks those, so their price couldn't be capped.
+ */
+export async function writeStructured<T>(client: Anthropic, task: WritingTask<T>, reserve: Reserve): Promise<T> {
+  for (let retriesLeft = task.retries; ; retriesLeft -= 1) {
+    try {
+      return await askOnce(client, task, reserve);
+    } catch (error) {
+      if (retriesLeft <= 0 || !(error instanceof Anthropic.APIError)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+    }
+  }
 }

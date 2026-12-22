@@ -19,6 +19,8 @@ export interface PracticeTicket {
 }
 
 export const PRACTICE_TOKEN_MS = 60_000;
+export const PRACTICE_AT_ONCE = { perVisitor: 2, overall: 10 };
+const TOO_MANY_OPEN = "Too many practice calls are open right now. End one, or try again in a minute.";
 const NORMAL = 1000;
 const POLICY_VIOLATION = 1008;
 
@@ -50,7 +52,7 @@ function socketAddress(config: Config, request: FastifyRequest): string {
 
 /** Practice calls: the same session as a phone call, carried by a web page instead of Twilio. */
 export function addPracticeRoutes(app: FastifyInstance, services: Services): void {
-  const { config, store, visitors, practice } = services;
+  const { config, store, visitors, practice, practising } = services;
 
   app.post("/api/practice", async (request): Promise<PracticeSession> => {
     const visitor = visitorOf(request);
@@ -61,6 +63,7 @@ export function addPracticeRoutes(app: FastifyInstance, services: Services): voi
       if (call.businessId !== business.id) throw notFound("call");
       requireDecided(call);
     }
+    if (!practising.hasRoom(visitor.ownerId)) throw new AppError("practice_busy", 429, TOO_MANY_OPEN);
     visitors.takePractice(visitor);
     const callId = newCallId();
     const token = practice.issue({ callId, businessId, visitorId: visitor.ownerId, parentId: callbackFor ?? null });
@@ -80,15 +83,20 @@ export function addPracticeRoutes(app: FastifyInstance, services: Services): voi
   });
 }
 
+function refuse(socket: WebSocket, message: string): void {
+  const problem: PracticeEvent = { type: "problem", message };
+  socket.send(JSON.stringify(problem));
+  socket.close(POLICY_VIOLATION, "Refused");
+}
+
 function connect(services: Services, socket: WebSocket, request: FastifyRequest): void {
   const { token } = request.query as { token?: unknown };
   const ticket = typeof token === "string" ? services.practice.take(token) : null;
-  if (!ticket) {
-    const expired: PracticeEvent = { type: "problem", message: "This practice call has expired. Start a new one." };
-    socket.send(JSON.stringify(expired));
-    socket.close(POLICY_VIOLATION, "Expired");
-    return;
-  }
+  if (!ticket) return refuse(socket, "This practice call has expired. Start a new one.");
+  // Counted here too, because links can be collected first and opened together.
+  const leave = services.practising.take(ticket.visitorId);
+  if (!leave) return refuse(socket, TOO_MANY_OPEN);
+  socket.once("close", leave);
   bindSocket(socket, () => startPractice(services, ticket, practiceWire(socket)), request.log);
 }
 

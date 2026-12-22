@@ -14,6 +14,13 @@ export interface Admission {
   expiresAt: number;
 }
 
+/** Money set aside for one request to the model. */
+export interface Spending {
+  /** Swaps the reservation for the real cost. With null, because we never learnt it, the reservation stands. */
+  settle(usd: number | null): Promise<void>;
+}
+export type Reserve = (usd: number) => Promise<Spending>;
+
 /** The spending caps: call minutes, calls per caller and model dollars, per day. */
 export class DailyLimits {
   private readonly held = new Set<Admission>();
@@ -51,12 +58,26 @@ export class DailyLimits {
     await this.store.addUsage(this.day(), { callSeconds: Math.max(0, usedSeconds) });
   }
 
-  async modelBudgetLeft(): Promise<boolean> {
-    return (await this.store.usage(this.day())).modelUsd < this.caps.modelUsdPerDay;
-  }
-
-  async recordModelCost(usd: number): Promise<void> {
-    await this.store.addUsage(this.day(), { modelUsd: usd });
+  /**
+   * Sets aside the most a request can cost, or refuses it. The money is added
+   * first and checked after, so requests sent together can't all slip under the
+   * cap, and a crash halfway leaves it counted.
+   */
+  async reserveModel(usd: number): Promise<Spending> {
+    const day = this.day();
+    const { modelUsd } = await this.store.addUsage(day, { modelUsd: usd });
+    if (modelUsd > this.caps.modelUsdPerDay) {
+      await this.store.addUsage(day, { modelUsd: -usd });
+      throw new Error("Today's model budget is used up");
+    }
+    let isOpen = true;
+    return {
+      settle: async (actual) => {
+        const isKnown = actual !== null && Number.isFinite(actual);
+        if (isOpen && isKnown) await this.store.addUsage(day, { modelUsd: actual - usd });
+        isOpen = false;
+      },
+    };
   }
 
   private secondsHeld(): number {

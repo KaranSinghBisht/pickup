@@ -12,8 +12,9 @@ import { addCallRoutes } from "./http/routes/calls.js";
 import type { Services } from "./http/services.js";
 import type { DailyLimits } from "./limits/daily.js";
 import { OneTimeTokens } from "./limits/one-time.js";
+import { Slots } from "./limits/slots.js";
 import { VisitorLimits } from "./limits/visitors.js";
-import { addPracticeRoutes, PRACTICE_TOKEN_MS } from "./practice/routes.js";
+import { addPracticeRoutes, PRACTICE_AT_ONCE, PRACTICE_TOKEN_MS, type PracticeTicket } from "./practice/routes.js";
 import type { Store } from "./store/store.js";
 import { PhoneLine } from "./twilio/phone-line.js";
 import type { Phone } from "./twilio/phone.js";
@@ -54,8 +55,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger, bodyLimit: BODY_LIMIT });
   const calls = new Calls({ config, store, brain, backup, limits, log: app.log, speakingMs, now });
   const line = phoneLine(deps);
-  const practice = new OneTimeTokens<{ callId: string; businessId: string; visitorId: string; parentId: string | null }>(PRACTICE_TOKEN_MS);
-  const services: Services = { config, store, brain, backup, calls, visitors: new VisitorLimits(), practice, line, now };
+  const practice = new OneTimeTokens<PracticeTicket>(PRACTICE_TOKEN_MS);
+  const practising = new Slots(PRACTICE_AT_ONCE.perVisitor, PRACTICE_AT_ONCE.overall);
+  const services: Services = { config, store, brain, backup, calls, visitors: new VisitorLimits(), practice, practising, line, now };
 
   addErrorHandling(app);
   await app.register(formbody);

@@ -28,6 +28,7 @@ export interface Store {
   /** Changes one call without losing a change made at the same time elsewhere. */
   updateCall(id: string, change: (call: CallRecord) => CallRecord): Promise<CallRecord | null>;
   usage(day: string): Promise<Usage>;
+  /** Adds in one step and returns the total right after this change, so limits can be checked without a gap. */
   addUsage(day: string, change: UsageChange): Promise<Usage>;
 }
 

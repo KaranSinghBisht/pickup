@@ -1,9 +1,10 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { amountsIn, BusinessProfile, Country, LanguageCode, normalise } from "@pickup/core";
 import { z } from "zod";
+import type { Reserve } from "../../limits/daily.js";
 import type { Draft } from "../brain.js";
 import { COUNTRY_DEFAULTS } from "../script/draft-data.js";
-import type { RecordUsage } from "./live.js";
+import { WRITING_MODEL } from "./cost.js";
 import { writeStructured } from "./write.js";
 
 /** Looser than BusinessProfile, because the model can't be held to lengths and formats. */
@@ -80,12 +81,9 @@ export function toDraft(raw: RawDraft, description: string): Draft {
   return { profile, assumptions: clipAll(raw.assumptions, 10, 240) };
 }
 
-export async function draftWithClaude(client: Anthropic, description: string, record: RecordUsage): Promise<Draft> {
-  const raw = await writeStructured(
-    client,
-    // The web app waits 45 seconds, so stop early enough to fall back to the script.
-    { schema: DraftSchema, system: SYSTEM, input: `<description>\n${description}\n</description>`, timeoutMs: 35_000, retries: 0 },
-    record,
-  );
-  return toDraft(raw, description);
+export async function draftWithClaude(client: Anthropic, description: string, reserve: Reserve): Promise<Draft> {
+  const input = `<description>\n${description}\n</description>`;
+  // The web app waits 45 seconds, so stop early enough to fall back to the script.
+  const task = { model: WRITING_MODEL, schema: DraftSchema, system: SYSTEM, input, maxTokens: 6_000, timeoutMs: 35_000, retries: 0 };
+  return toDraft(await writeStructured(client, task, reserve), description);
 }

@@ -1,8 +1,9 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { LANGUAGES, Urgency, type BusinessProfile, type CallRecord, type LanguageCode } from "@pickup/core";
 import { z } from "zod";
+import type { Reserve } from "../../limits/daily.js";
 import type { CallNotes } from "../brain.js";
-import type { RecordUsage } from "./live.js";
+import { WRITING_MODEL } from "./cost.js";
 import { writeStructured } from "./write.js";
 
 const NotesSchema = z.object({
@@ -51,15 +52,13 @@ export async function notesWithClaude(
   client: Anthropic,
   profile: BusinessProfile,
   call: CallRecord,
-  record: RecordUsage,
+  reserve: Reserve,
 ): Promise<CallNotes> {
   const owner = profile.ownerLanguage;
   const caller = call.callerLanguage ?? profile.languages[0] ?? owner;
-  const raw = await writeStructured(
-    client,
-    { schema: NotesSchema, system: systemPrompt(owner, caller), input: transcriptFor(call, owner), timeoutMs: 60_000, retries: 1 },
-    record,
-  );
+  const request = { model: WRITING_MODEL, schema: NotesSchema, system: systemPrompt(owner, caller), input: transcriptFor(call, owner) };
+  // Translating a long call takes many words, so this has far more room than a draft.
+  const raw = await writeStructured(client, { ...request, maxTokens: 16_000, timeoutMs: 60_000, retries: 1 }, reserve);
   const { callerName, job, area, callbackTime, headline, text, jobForCaller } = raw;
   return {
     // Danger spotted by the rules during the call outranks the model's reading of it.

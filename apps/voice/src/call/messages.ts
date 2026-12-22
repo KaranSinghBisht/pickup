@@ -1,7 +1,9 @@
 import type { LanguageCode, RuleFiring } from "@pickup/core";
 import { z } from "zod";
 
-const MAX_WORDS = 2_000;
+/** Longer than anyone speaks before a pause. */
+const MAX_CHARACTERS = 2_000;
+const words = z.string().transform((text) => text.slice(0, MAX_CHARACTERS));
 
 /** What Conversation Relay (or the practice page, which copies it) sends us. */
 export const InboundMessage = z.discriminatedUnion("type", [
@@ -12,11 +14,11 @@ export const InboundMessage = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("prompt"),
-    voicePrompt: z.string().transform((words) => words.slice(0, MAX_WORDS)),
+    voicePrompt: words,
     lang: z.string().optional(),
     last: z.boolean().default(true),
   }),
-  z.object({ type: z.literal("interrupt"), utteranceUntilInterrupt: z.string().default("") }),
+  z.object({ type: z.literal("interrupt"), utteranceUntilInterrupt: words.default("") }),
   z.object({ type: z.literal("error"), description: z.string().default("") }),
   z.object({ type: z.literal("dtmf") }),
   z.object({ type: z.literal("info") }),

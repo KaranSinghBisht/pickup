@@ -2,6 +2,9 @@ import type { LanguageCode, Turn } from "@pickup/core";
 
 type Source = Turn["source"];
 
+const MAX_CHARACTERS = 15_000;
+const MAX_CALLER_TURNS = 100;
+
 /** The running record of a call: what the caller said and what was really spoken back. */
 export class Transcript {
   constructor(
@@ -14,6 +17,16 @@ export class Transcript {
     const turn: Turn = { id, who, text, lang, at: this.now().toISOString(), source, interrupted: false, translated: null };
     this.turns.push(turn);
     return turn;
+  }
+
+  /**
+   * True once a call holds more than any real one would: six minutes of talk is
+   * about 6,000 characters. Every reply makes the model read all of it again.
+   */
+  get isFull(): boolean {
+    const characters = this.turns.reduce((total, turn) => total + turn.text.length, 0);
+    const callerTurns = this.turns.filter((turn) => turn.who === "caller").length;
+    return characters > MAX_CHARACTERS || callerTurns > MAX_CALLER_TURNS;
   }
 
   get callerSpoke(): boolean {

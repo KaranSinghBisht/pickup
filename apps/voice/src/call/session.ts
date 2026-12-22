@@ -85,7 +85,7 @@ export class CallSession {
       ? [callback.opening.hello, callback.opening.plan].map((text) => ({ text, lang: this.lang }))
       : openingLines(profile);
     for (const line of lines) this.sayFixed(line.text, { lang: line.lang });
-    this.timers.set("limit", maxSeconds * 1000, () => this.reachTimeLimit());
+    this.timers.set("limit", maxSeconds * 1000, () => this.reachLimit(`The call reached its limit of ${maxSeconds} seconds`));
     this.waitForCaller(lines.map((line) => line.text).join(" "));
   }
 
@@ -131,6 +131,7 @@ export class CallSession {
     if (this.saidGoodbye && isParting(words)) return this.endAfter("", "completed", false);
     this.saidGoodbye = false;
     if (this.handleDanger(words) || this.handleAbuse(words)) return this.save();
+    if (this.transcript.isFull) return this.reachLimit("The call holds more words than we allow");
     const { callback } = this.options;
     const step = callback ? await callback.flow.next(words, this.lang) : "reply";
     if (this.ended || this.closing) return;
@@ -295,10 +296,10 @@ export class CallSession {
     });
   }
 
-  private reachTimeLimit(): void {
+  private reachLimit(reason: string): void {
     this.stopTalking();
     const spoken = PHRASES[this.lang].timeLimit(this.options.profile.ownerName);
-    this.fire("time_limit", "", spoken, `The call reached its limit of ${this.options.maxSeconds} seconds`);
+    this.fire("time_limit", "", spoken, reason);
     this.sayFixed(spoken, { source: "rule", interruptible: false });
     this.endAfter(spoken, "time_limit", true);
   }

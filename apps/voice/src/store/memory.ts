@@ -74,8 +74,10 @@ export class MemoryStore implements Store {
     if (change.caller) usage.callers[change.caller] = (usage.callers[change.caller] ?? 0) + 1;
     this.data.usage[day] = usage;
     this.dropOldUsage();
+    // Copied before the wait, so callers adding at the same time each see their own total.
+    const total = structuredClone(usage);
     await this.persist();
-    return structuredClone(usage);
+    return total;
   }
 
   private dropOldUsage() {

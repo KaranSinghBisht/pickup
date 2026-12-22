@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import type { Reserve } from "../../limits/daily.js";
 import type { ReplyEvent, ReplyRequest } from "../brain.js";
-import { LIVE_MODEL } from "./cost.js";
+import { costOf, LIVE_MODEL, worstCost } from "./cost.js";
 import { toMessages } from "./messages.js";
 import { callbackPrompt, intakePrompt } from "./prompt.js";
 
@@ -13,8 +14,6 @@ const END_CALL: Anthropic.Tool = {
   strict: true,
   input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
 };
-
-export type RecordUsage = (model: string, usage: Anthropic.Usage) => Promise<void>;
 
 function requestFor({ profile, history, callback }: ReplyRequest) {
   const system = callback ? callbackPrompt(profile, callback) : intakePrompt(profile);
@@ -38,24 +37,39 @@ function endsCall(message: Anthropic.Message): boolean {
   );
 }
 
+/** What a stream has told us it cost, or null before it has said anything. */
+class StreamCost {
+  private usage: Anthropic.Usage | null = null;
+
+  read(event: Anthropic.MessageStreamEvent): void {
+    // The first event has the prompt's size. What was said is only counted in the last one, so until then assume the most.
+    if (event.type === "message_start") this.usage = { ...event.message.usage, output_tokens: MAX_TOKENS };
+    if (event.type === "message_delta" && this.usage) this.usage.output_tokens = event.usage.output_tokens;
+  }
+
+  get usd(): number | null {
+    return this.usage && costOf(LIVE_MODEL, this.usage);
+  }
+}
+
 /** Streams one spoken reply. Throws if Claude fails or is too slow, so the script can take over. */
 export async function* streamReply(
   client: Anthropic,
   request: ReplyRequest,
-  record: RecordUsage,
+  reserve: Reserve,
 ): AsyncIterable<ReplyEvent> {
+  const body = requestFor(request);
+  const spending = await reserve(worstCost(body));
+  const cost = new StreamCost();
   const tooSlow = new AbortController();
   const timer = setTimeout(() => tooSlow.abort(), FIRST_WORD_MS);
-  const stream = client.messages.stream(requestFor(request), {
+  const stream = client.messages.stream(body, {
     signal: AbortSignal.any([request.signal, tooSlow.signal]),
     maxRetries: 0,
   });
-  // Kept from the events, because an interrupted reply still costs money.
-  let usage: Anthropic.Usage | null = null;
   try {
     for await (const event of stream) {
-      if (event.type === "message_start") usage = event.message.usage;
-      if (event.type === "message_delta" && usage) usage = { ...usage, output_tokens: event.usage.output_tokens };
+      cost.read(event);
       if (event.type !== "content_block_delta" || event.delta.type !== "text_delta") continue;
       clearTimeout(timer);
       yield { type: "text", token: event.delta.text };
@@ -69,6 +83,6 @@ export async function* streamReply(
     throw error;
   } finally {
     clearTimeout(timer);
-    if (usage) await record(LIVE_MODEL, usage);
+    await spending.settle(cost.usd);
   }
 }
