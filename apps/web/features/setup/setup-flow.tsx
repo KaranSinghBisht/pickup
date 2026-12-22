@@ -7,7 +7,10 @@ import { Problem } from "@/features/shell/notice";
 import { createBusiness, draftProfile, messageOf } from "@/lib/client-api";
 import { clock } from "@/lib/format";
 import { BusinessForm } from "./business-form";
+import { CallPreview } from "./call-preview";
 import { DescribeForm } from "./describe-form";
+import { EXAMPLE_PROFILE } from "./example";
+import { Steps } from "./steps";
 
 function Timer({ startedAt }: { startedAt: number }) {
   const [now, setNow] = useState(startedAt);
@@ -57,15 +60,16 @@ export function SetupFlow({ initialDescription }: { initialDescription: string }
 
   async function save(profile: BusinessProfile) {
     const business = await createBusiness(profile);
-    router.push(`/practice/${business.id}`);
+    router.push(`/practice/${business.id}?setup=1`);
   }
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-        <h1 className="wide text-title">{draft ? "Does this look right?" : "Tell us about your business"}</h1>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <Steps current={draft ? 1 : 0} />
         {startedAt !== null && <Timer startedAt={startedAt} />}
       </div>
+      <h1 className="wide mb-6 text-title">{draft ? "Does this look right?" : "Tell us about your business"}</h1>
       {problem && <div className="mb-5"><Problem>{problem}</Problem></div>}
       {draft ? (
         <>
@@ -73,7 +77,13 @@ export function SetupFlow({ initialDescription }: { initialDescription: string }
           <BusinessForm initial={draft.profile} submitLabel="Save and try a call" busyLabel="Saving…" onSave={save} />
         </>
       ) : (
-        <DescribeForm initial={initialDescription} busy={busy} onSubmit={(text) => void write(text)} />
+        <div className="grid items-start gap-10 lg:grid-cols-[1.35fr_1fr]">
+          <div>
+            <p className="mb-4 text-lg">A sentence or two is enough. We'll write up the rest for you to check.</p>
+            <DescribeForm initial={initialDescription} busy={busy} onSubmit={(text) => void write(text)} />
+          </div>
+          <CallPreview profile={EXAMPLE_PROFILE} isExample />
+        </div>
       )}
     </>
   );

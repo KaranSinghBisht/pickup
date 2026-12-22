@@ -13,7 +13,7 @@ export default async function BusinessPage() {
   return (
     <>
       <AppHeader current="/business" />
-      <main className="mx-auto max-w-3xl px-5 py-10">
+      <main className="mx-auto max-w-6xl px-5 py-10">
         <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
           <h1 className="wide text-title">My business</h1>
           <ButtonLink tone="answer" href={`/practice/${business.id}`}>Try a call</ButtonLink>

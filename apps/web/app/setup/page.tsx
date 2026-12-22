@@ -10,7 +10,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <AppHeader />
-      <main className="mx-auto max-w-3xl px-5 py-10"><SetupFlow initialDescription={description} /></main>
+      <main className="mx-auto max-w-6xl px-5 py-10"><SetupFlow initialDescription={description} /></main>
     </>
   );
 }
