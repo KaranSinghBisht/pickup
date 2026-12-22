@@ -8,4 +8,5 @@ export * from "./policy/caller.ts";
 export * from "./policy/gate.ts";
 export * from "./policy/money.ts";
 export * from "./policy/promises.ts";
+export * from "./policy/text.ts";
 export * from "./sentences.ts";

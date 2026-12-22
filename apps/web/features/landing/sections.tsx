@@ -1,5 +1,6 @@
 import type { Health } from "@pickup/core";
 import type { ReactNode } from "react";
+import { CallMe } from "./call-me";
 
 function Band({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
   return (
@@ -89,6 +90,7 @@ export function Availability({ health }: { health: Health | null }) {
             ? <>Call the demo line on <a className="font-semibold underline" href={`tel:${health.demoNumber}`}>{health.demoNumber}</a>, or try your own line in the browser. There's a daily limit on call minutes.</>
             : "Today you can set up a line and call it from your browser. Phone numbers come next."}
         </p>
+        {health?.phone && <CallMe />}
         <p className="mt-10 text-white/75">Calls are transcribed so you can read them, and callers are told so.</p>
       </div>
     </footer>

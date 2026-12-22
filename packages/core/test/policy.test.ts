@@ -92,3 +92,14 @@ describe("ReplyGate", () => {
     expect(after.check(sentence)).toEqual({ spoken: sentence, firing: null });
   });
 });
+
+describe("examples shown on the landing page", () => {
+  const dana = { ...carpenter, ownerName: "Dana", country: "US" as const, currency: "USD", services: [], notes: [] };
+  it.each([
+    ["That'll be around $400.", "Dana will confirm the price with you directly."],
+    ["You're booked for Tuesday at 10.", "I'll pass that on as a request, and Dana will confirm it with you."],
+  ])("%s", (wrote, heard) => {
+    const gate = new ReplyGate({ profile: dana, lang: "en", ownerHasDecided: false });
+    expect(gate.check(wrote).spoken).toBe(heard);
+  });
+});

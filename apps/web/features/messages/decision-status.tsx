@@ -8,6 +8,7 @@ export function DecisionStatus({ call, timezone }: { call: CallRecord; timezone:
   const { decision } = call;
   if (!decision) return null;
   const canRehearse = decision.status === "waiting" || decision.status === "failed";
+  const isPractice = call.channel !== "phone";
   return (
     <div className="space-y-3">
       <p className="text-lg font-semibold">{decisionLine(call)}</p>
@@ -15,7 +16,9 @@ export function DecisionStatus({ call, timezone }: { call: CallRecord; timezone:
       {decision.customerReply && <p>They said <q lang={call.callerLanguage ?? undefined}>{decision.customerReply}</q></p>}
       {canRehearse && (
         <>
-          <p className="text-ink-soft">This line has no phone number yet, so you can play the customer and hear the callback.</p>
+          <p className="text-ink-soft">
+            {isPractice ? "This was a practice call, so there's no one to ring. Play the customer and hear the callback." : "You can hear what the customer will be told."}
+          </p>
           <ButtonLink tone="answer" href={`/practice/${call.businessId}?callback=${call.id}`}>Hear the callback</ButtonLink>
         </>
       )}
