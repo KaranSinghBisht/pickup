@@ -39,3 +39,4 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6) | Small leaks are no longer marked urgent for the owner; burst pipes still are. Measured with real Claude |
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Limits on what one visitor can ask through our website, on the size of saved calls, and on callers who hide their number |
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | "Try again" on the error page now asks the server again. When storage is full, whoever takes up the most room loses calls first |
+| Wed Dec 23 | Claude Code (Opus 5.6) | README rewritten for what Pickup is now, and a first draft of the SLAY HACKS write-up |

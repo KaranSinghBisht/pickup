@@ -1,9 +1,28 @@
 # Pickup
 
-An AI receptionist a small business can set up in a minute. Describe the business in a sentence and get a phone
-line that answers in the caller's language and reports back in the owner's.
+**An AI receptionist for people who can't pick up the phone while they work.** Describe your business in a sentence and
+get a line that answers in the caller's language, sends you one short message in yours, and calls the customer back with
+your decision.
 
-**Status: early build.** It runs locally with no keys, using a scripted stand-in model and simulated calls.
+It speaks English, Hindi and Spanish. Claude does the talking; ordinary code checks every reply before it's spoken, so
+it can't quote a price you never set or promise a visit you haven't agreed to.
+
+```mermaid
+flowchart LR
+  caller[Customer] <-->|phone| twilio[Twilio Conversation Relay]
+  visitor[Practice call in the browser] <-->|voice or typing| voice
+  twilio <-->|words| voice[Voice server]
+  voice <-->|draft reply| claude[Claude]
+  voice --> rules{Rules in code}
+  rules -->|allowed or replaced| voice
+  voice --> message[Message in the owner's language]
+  message --> owner[Owner decides]
+  owner -->|Pickup calls the customer back| voice
+```
+
+**Status:** early. The whole path works in the browser with real Claude. It isn't hosted yet, and real phone calls are
+connected but not tested. With no keys at all, it runs on a scripted stand-in for Claude and simulated calls. What we
+measured is in [docs/FINDINGS.md](docs/FINDINGS.md), and what's protected or missing is in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Run it
 
