@@ -10,8 +10,11 @@ import { SlidingWindow } from "./window.js";
 const MINUTE = 60_000;
 /** A page opens one connection for each practice call, and nothing else. */
 const REQUESTS = 120;
-/** Every phone call comes from a few of Twilio's addresses, at about four requests a call. */
-const PHONE_REQUESTS = 600;
+/**
+ * Every phone call comes from a few of Twilio's addresses, at about four requests a call. One visitor can
+ * have two addresses, IPv4 and IPv6, and both together must stay well under the host's limit on connections.
+ */
+const PHONE_REQUESTS = 300;
 const OPEN_LINES = 12;
 const OPEN_LINES_OVERALL = 200;
 
@@ -39,9 +42,11 @@ export function limitAddresses(app: FastifyInstance, config: Config): void {
   const phoneRequests = new SlidingWindow(PHONE_REQUESTS, MINUTE);
   const lines = new Slots(OPEN_LINES, OPEN_LINES_OVERALL);
 
-  app.addHook("onRequest", async (request) => {
+  app.addHook("onRequest", async (request, reply) => {
     const address = addressOf(request, header);
     if (address === null || hasToken(request, config)) return;
+    // An answered request, even a refused one, would otherwise hold its connection for over a minute.
+    reply.header("connection", "close");
     // Lines from Twilio are signed, which is checked before they open.
     const isPhone = request.routeOptions.url?.startsWith("/twilio/") ?? false;
     if (!(isPhone ? phoneRequests : requests).take(address)) throw tooMany();

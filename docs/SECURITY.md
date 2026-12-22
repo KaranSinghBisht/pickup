@@ -51,9 +51,11 @@ fixed. Its verdict: nothing it found should hold up a public demo with "call me"
   and made-up addresses were refused. IPv4 and IPv6 count apart, so one visitor can have both shares. A flood from many networks at once is still the host's job.
 - On a callback, "tomorrow at 3:30" is replaced by the owner's own wording even when it's right, because the rule doesn't
   know today's date. The customer still hears the correct time.
-- A request that isn't finished in 10 seconds is dropped. Without that, one address could hold enough of them open to keep
-  every phone call out; the reviewer found this before anything was deployed. We tested against Node's own limit on
-  connections, not Fly's.
+- A request that isn't finished in 10 seconds is dropped, and a visitor's connection closes as soon as it's answered.
+  Without either, one address could hold enough connections open to keep every phone call out; the reviewer found both
+  before anything was deployed. We tested against Node's own limit on connections, not Fly's.
+- Connections that send nothing are dropped after about 5 seconds. Someone who opens about 200 new ones a second could
+  still keep calls out. Stopping that is the host's job.
 - Telling a recording from a person is a guess. When unsure, the owner is told so and can have the customer
   called again, within the daily limit for one number.
 - The price and promise rules are word patterns. They blocked every lie in our tests, which we wrote ourselves; new

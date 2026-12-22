@@ -53,8 +53,8 @@ describe("requests from one address", () => {
     const line = await testApp(ENV);
     const post = async () => (await line.app.inject({ method: "POST", url: "/twilio/voice", headers: { [HEADER]: FIRST } })).statusCode;
     const statuses = await Promise.all(Array.from({ length: 650 }, post));
-    expect(statuses.filter((status) => status === 403)).toHaveLength(600);
-    expect(statuses.filter((status) => status === 429)).toHaveLength(50);
+    expect(statuses.filter((status) => status === 403)).toHaveLength(300);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(350);
   });
 
   it.each(["hello", `${FIRST}, ${SECOND}`, ""])("are limited when the address can't be read: '%s'", async (address) => {
@@ -117,6 +117,18 @@ describe("requests that take up room", () => {
     const held = await Promise.all(Array.from({ length: 12 }, () => raw(port, request)));
     await expect.poll(() => held.every(({ answers }) => answers > 0)).toBe(true);
     expect((await dial(port, FIRST)).status).toBe(101);
+  });
+
+  it("don't hold their connection once they're answered or refused", async () => {
+    const { app, port } = await listening();
+    const request = ["GET /health HTTP/1.1", "Host: a", "Connection: keep-alive", `Fly-Client-IP: ${FIRST}`];
+    // In two halves, because a Mac queues only 128 new connections. The second half goes over the limit.
+    for (let half = 0; half < 2; half += 1) {
+      const held = await Promise.all(Array.from({ length: 65 }, () => raw(port, request)));
+      await expect.poll(() => held.every(({ closed, answers }) => closed && answers > 0)).toBe(true);
+    }
+    const open = await new Promise<number>((resolve) => app.server.getConnections((_error, count) => resolve(count)));
+    expect(open).toBe(0);
   });
 
   it("are dropped when they never finish, and open lines stay", async () => {
