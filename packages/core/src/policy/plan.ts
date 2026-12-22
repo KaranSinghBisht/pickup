@@ -1,6 +1,6 @@
 import type { LanguageCode } from "../languages.ts";
 import { clocksIn, daysIn, sameClock } from "./clock.ts";
-import { normalise } from "./text.ts";
+import { normalise, wholeWords } from "./text.ts";
 
 /** Plain words for a visit. Anything else, such as "definitely", "booked" or "seven", isn't the owner's. */
 const PLAIN_WORDS: Record<LanguageCode, string> = {
@@ -33,6 +33,17 @@ export function repeatsPlan(sentence: string, plannedVisit: string, ownerName: s
   if (planned.length === 0 || start === -1) return false;
   const plain = new Set([ownerName, PLAIN_WORDS[lang]].flatMap(wordsIn));
   return [...words.slice(0, start), ...words.slice(start + planned.length)].every((word) => plain.has(word));
+}
+
+const OPENING = wholeWords("open|opens|close|closes|closed|hours|abrimos|abre|abiert[oa]s?|cerramos|cierra|cerrad[oa]s?|horario|खुला|खुले|खुलता|खुलते|बंद");
+
+/**
+ * True for "We're open 9 AM to 7 PM". With the owner's name, or a single time, it
+ * may be about the visit instead: "The valve is closed, so 5 PM."
+ */
+export function isOpeningHours(sentence: string, ownerName: string): boolean {
+  const text = normalise(sentence);
+  return OPENING.test(text) && !text.includes(normalise(ownerName)) && clocksIn(wordsIn(sentence)).length !== 1;
 }
 
 /**

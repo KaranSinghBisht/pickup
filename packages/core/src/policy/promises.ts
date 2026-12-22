@@ -1,4 +1,5 @@
-import { normalise, wholeWords } from "./text.ts";
+import { agreedDayIn, isAboutVisit } from "./agreed-days.ts";
+import { firstMatch, normalise, wholeWords } from "./text.ts";
 
 const DAY = "today|tomorrow|tonight|this (?:morning|afternoon|evening)|monday|tuesday|wednesday|thursday|friday|saturday|sunday";
 const DIA = "hoy|mañana|el (?:lunes|martes|miércoles|jueves|viernes|sábado|domingo)|a las? \\p{L}+|a las? \\d+";
@@ -30,21 +31,6 @@ const COMMITMENTS = [
   wholeWords(`(?:cita|visita) (?:es|será|queda) (?:${DIA})`),
 ];
 
-const TIME = "(?: (?:morning|afternoon|evening|night))?(?: (?:at|around|by) \\p{L}*\\d*(?::\\d+)?(?: [ap]m)?)?";
-const HORA = "(?: (?:por|en) la \\p{L}+)?(?: a las? [\\p{L}\\d:]+)?";
-
-/** Agreeing to a day. It sounds like a booked visit, unless it's about when to phone. */
-const AGREED_DAYS = [
-  wholeWords(`(?:${DAY})${TIME} (?:works|is (?:fine|good|perfect|great|okay|ok)|suits|sounds (?:good|great|fine))`),
-  wholeWords(`can (?:come|be there|make it|visit|stop by|get there|do it)(?: [\\p{L}']+){0,3} (?:${DAY}|(?:at|around|by) \\d+)`),
-  wholeWords("(?:आज|कल|परसों) ठीक (?:है|रहेगा)"),
-  wholeWords(`(?:${DIN})(?:\\s+${HINDI_WORD}){0,4}\\s+(?:आ|पहुँच|पहुंच) सक(?:ते|ती|ता)`),
-  wholeWords(`(?:hoy|mañana|el (?:lunes|martes|miércoles|jueves|viernes|sábado|domingo))${HORA} (?:funciona|(?:me|nos) (?:viene|queda) bien|está (?:bien|perfecto))`),
-  wholeWords(`pueden? (?:ir|venir|pasar|llegar)(?: \\p{L}+){0,3} (?:${DIA})`),
-];
-/** A day that suits a phone call, or suits the caller, isn't a visit. */
-const NOT_A_VISIT = wholeWords("call(?:s|ed|ing|back)?|phone|ring|for you|llam\\p{L}+|teléfono|कॉल|फ़ोन|फोन|बात");
-
 /** Words that make a commitment conditional or deny it, which is fine to say. */
 const NOT_A_PROMISE = wholeWords(
   "nothing|nobody|never|hasn't|haven't|doesn't|not|isn't|aren't|won't|can't|cannot|until|unless|once|if|whether|नहीं|बाद|अगर|जब तक|no|hasta|cuando|si",
@@ -58,13 +44,10 @@ const HINDI_CALLBACK = wholeWords(
   `(?:कॉल|फ़ोन|फोन|जवाब)\\s+(?:आएगा|आएगी|आ जाएगी|आ जाएगा)|(?:बात|संदेश|मैसेज|जानकारी|अनुरोध)(?:\\s+${HINDI_WORD}){0,3}\\s+(?:पहुँच|पहुंच) जाए(?:गा|गी)`,
 );
 
-const firstMatch = (patterns: RegExp[], text: string): string | null =>
-  patterns.map((pattern) => text.match(pattern)?.[0]).find(Boolean) ?? null;
-
 /** Words of commitment anywhere, even in a question or after a "not". For words we'd repeat, not say ourselves. */
 export function commitmentIn(words: string): string | null {
   const text = normalise(words).replace(HINDI_CALLBACK, "");
-  return firstMatch([...COMMITMENTS, ...AGREED_DAYS], text);
+  return firstMatch(COMMITMENTS, text) ?? agreedDayIn(text);
 }
 
 /** Why this sentence promises something only the owner can promise, or null. */
@@ -72,6 +55,6 @@ export function promiseProblem(sentence: string): string | null {
   const whole = normalise(sentence);
   const text = whole.replace(HINDI_CALLBACK, "").replace(REASSURANCE, "");
   if (text.trimEnd().endsWith("?") || NOT_A_PROMISE.test(text)) return null;
-  const match = firstMatch(COMMITMENTS, text) ?? (NOT_A_VISIT.test(whole) ? null : firstMatch(AGREED_DAYS, text));
+  const match = firstMatch(COMMITMENTS, text) ?? (isAboutVisit(whole) ? agreedDayIn(text) : null);
   return match ? `Only the owner can promise this: "${match}"` : null;
 }

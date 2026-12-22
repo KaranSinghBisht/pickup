@@ -13,3 +13,7 @@ export function normalise(text: string): string {
 export function wholeWords(alternatives: string, flags = "u"): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{M}])(?:${alternatives.normalize("NFC")})(?![\\p{L}\\p{M}])`, flags);
 }
+
+/** The words the first matching pattern finds, or null. */
+export const firstMatch = (patterns: readonly RegExp[], text: string): string | null =>
+  patterns.map((pattern) => text.match(pattern)?.[0]).find(Boolean) ?? null;

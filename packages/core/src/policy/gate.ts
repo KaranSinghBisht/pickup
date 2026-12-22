@@ -3,7 +3,7 @@ import type { RuleFiring, RuleName } from "../call.ts";
 import type { LanguageCode } from "../languages.ts";
 import { PHRASES } from "../phrases.ts";
 import { priceProblem } from "./money.ts";
-import { otherTime, repeatsPlan } from "./plan.ts";
+import { isOpeningHours, otherTime, repeatsPlan } from "./plan.ts";
 import { promiseProblem } from "./promises.ts";
 
 export interface GateContext {
@@ -43,7 +43,8 @@ export class ReplyGate {
   private promiseIn(sentence: string): string | null {
     const { profile, lang, plannedVisit, ownersTime = plannedVisit } = this.context;
     if (plannedVisit !== null && repeatsPlan(sentence, plannedVisit, profile.ownerName, lang)) return null;
-    const wrongTime = ownersTime === null ? null : otherTime(sentence, ownersTime);
+    const maySayTimes = ownersTime === null || isOpeningHours(sentence, profile.ownerName);
+    const wrongTime = maySayTimes ? null : otherTime(sentence, ownersTime);
     return wrongTime ? `The owner chose another time: "${wrongTime}"` : promiseProblem(sentence);
   }
 
