@@ -91,7 +91,7 @@ export function Availability({ health }: { health: Health | null }) {
             : "Today you can set up a line and call it from your browser. Phone numbers come next."}
         </p>
         {health?.callMe && <CallMe />}
-        <p className="mt-10 text-white/75">Calls are transcribed so you can read them, and callers are told so.</p>
+        <p className="mt-10 text-white/75">Calls are transcribed so you can read them, and callers are told so. Lines nobody uses for 30 days are deleted, messages included.</p>
       </div>
     </footer>
   );

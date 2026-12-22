@@ -12,3 +12,5 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Tue Dec 22 | Claude Code (Opus 5.6), separate reviewer | Security review: ten findings, each reproduced or read in the code |
 | Tue Dec 22 | Claude Code (Opus 5.6), second agent | Fixes for all ten, plus voicemail detection and the danger line in the owner's message |
 | Tue Dec 22 | Claude Code (Opus 5.6) | Content security policy, origin check, call-me switch, launch rehearsal on a production build |
+| Tue Dec 22 | Claude Code (Opus 5.6), separate reviewer | Re-test of the security fixes, with nine points still open |
+| Tue Dec 22 | Claude Code (Opus 5.6), second agent | Eight of the nine fixed: limits that turned real customers away, voicemail mistakes, promises on callbacks, storage limits. The ninth is in `SECURITY.md` |

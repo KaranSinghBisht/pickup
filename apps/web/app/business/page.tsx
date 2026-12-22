@@ -19,6 +19,9 @@ export default async function BusinessPage() {
           <ButtonLink tone="answer" href={`/practice/${business.id}`}>Try a call</ButtonLink>
         </div>
         <EditBusiness business={business} />
+        <p className="mt-10 max-w-xl text-ink-soft">
+          There are no accounts yet, so only this browser can open your line. If nobody changes or calls it for 30 days, it's deleted along with its messages.
+        </p>
       </main>
     </>
   );
