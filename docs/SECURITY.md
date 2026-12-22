@@ -4,7 +4,9 @@ Reviewed Tue Dec 22, 2026 by a separate agent, which tried attacks against fakes
 model request was part of it. Checked again Wed Dec 23 after the first real Claude conversations: three medium and four
 low findings, fixed the same night. The re-check found four of them closed, two partly, and one that needs real Claude to
 confirm. A third look, at Deepgram and the callback rules, found one high (a flood of messages froze the voice server),
-three medium and four low. All are fixed and tested by the author; the reviewer hasn't re-checked those fixes yet.
+three medium and four low. The reviewer re-checked those and confirmed them fixed. It then found one medium (more
+wordings of a promise or wrong time) and two low (messages in many pieces, listening that outlived a call), now fixed
+and tested by the author.
 
 ## How the money is protected
 

@@ -51,6 +51,7 @@ export class PracticeSound {
   private round = 0;
   private wantsVoice = true;
   private restsUntil = 0;
+  private hasEnded = false;
   private ears: { listener: Listener; spending: Promise<Spending>; bytes: number } | null = null;
 
   constructor(private readonly socket: WebSocket, private readonly deps: SoundDeps) {
@@ -75,6 +76,12 @@ export class PracticeSound {
   /** Settles once every sentence so far has its sound. */
   async finished(): Promise<void> {
     await this.frames;
+  }
+
+  /** Stops for good when the call ends, because the page may never hang up. */
+  endListening(): void {
+    this.hasEnded = true;
+    this.stopListening();
   }
 
   private async soundOf(text: string, lang: LanguageCode, round: number): Promise<Buffer> {
@@ -105,7 +112,7 @@ export class PracticeSound {
   }
 
   private startListening(): void {
-    if (this.ears) return;
+    if (this.ears || this.hasEnded) return;
     if (!this.listens.take("listens")) return this.sendEvent({ type: "deaf", failed: true });
     const { speech, languages, reserve, maxSeconds, log } = this.deps;
     const spending = reserve(costOfListening(maxSeconds));

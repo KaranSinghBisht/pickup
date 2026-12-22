@@ -25,6 +25,8 @@ import { addTwilioRoutes } from "./twilio/routes.js";
 
 const BODY_LIMIT = 128 * 1024;
 const MESSAGE_LIMIT = 16 * 1024;
+/** One message may come in pieces, which our own limit only counts as one. */
+const MAX_FRAGMENTS = 32;
 
 export interface AppDeps {
   config: Config;
@@ -68,7 +70,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   addErrorHandling(app);
   await app.register(formbody);
-  await app.register(websocket, { options: { maxPayload: MESSAGE_LIMIT } });
+  await app.register(websocket, { options: { maxPayload: MESSAGE_LIMIT, maxFragments: MAX_FRAGMENTS } });
   app.websocketServer.on("connection", limitFrames);
   app.addHook("onRequest", async (request) => {
     if (request.routeOptions.url?.startsWith("/api/")) requireToken(request, config);

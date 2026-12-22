@@ -189,6 +189,17 @@ describe("listening in a practice call", () => {
     expect(await closed).toBe(1008);
   });
 
+  it("stops for good when the call ends, even before the page hangs up", async () => {
+    const { deepgram, deepgramLine, say, send, events, closed } = await listening();
+    deepgram.answer.delayMs = 150;
+    for (const words of ["You're a f***ing idiot", "Shut up you stupid bitch", "Fuck off", "Fuck you"]) say(words);
+    await waitFor(() => deepgramLine.told.includes("CloseStream"), 5_000);
+    expect(events().some((event) => event.type === "end")).toBe(false);
+    send({ type: "listen", on: true });
+    expect(await closed).toBe(1000);
+    expect(deepgram.lines).toHaveLength(1);
+  });
+
   it("cuts off a page that sends sound in bigger pieces than ours does", async () => {
     const { socket, closed, deepgramLine } = await listening();
     socket.send(Buffer.alloc(3_202));

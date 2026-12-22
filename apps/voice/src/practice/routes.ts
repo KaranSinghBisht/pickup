@@ -44,8 +44,11 @@ function practiceWire(socket: WebSocket, sound: PracticeSound | null): Wire {
     send(event) {
       if (!sound) return send(event);
       if (event.type === "text") return sound.say({ type: "text", token: event.token, last: event.last, lang: event.lang });
-      // The goodbye still needs its sound before the line closes.
-      if (event.type === "end") return void sound.finished().then(() => send(event));
+      if (event.type === "end") {
+        sound.endListening();
+        // The goodbye still needs its sound before the line closes.
+        return void sound.finished().then(() => send(event));
+      }
       send(event);
     },
   };

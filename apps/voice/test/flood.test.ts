@@ -7,6 +7,8 @@ import { fakeDeepgram } from "./fake-deepgram.js";
 const TEXT = 0x81;
 const SOUND = 0x82;
 const PING = 0x89;
+const FIRST_PIECE = 0x01;
+const NEXT_PIECE = 0x00;
 /** Well under the 30 seconds a polite close would wait. */
 const SOON_MS = 3_000;
 
@@ -51,6 +53,13 @@ describe("a line that floods the server and ignores the goodbye", () => {
     const socket = await rudeLine(port, await practice());
     socket.write(frame(TEXT, '{"type":"setup"}'));
     flood(socket, type, body);
+    await expect.poll(open, { timeout: SOON_MS }).toBe(0);
+  });
+
+  it("is dropped when it sends one message in too many pieces", async () => {
+    const { port, open } = await server();
+    const socket = await rudeLine(port, "/health");
+    socket.write(Buffer.concat([frame(FIRST_PIECE), ...Array<Buffer>(40).fill(frame(NEXT_PIECE))]));
     await expect.poll(open, { timeout: SOON_MS }).toBe(0);
   });
 

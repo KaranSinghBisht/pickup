@@ -31,3 +31,4 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6) | Fixed those, and rebuilt how callbacks spot a wrong day or time |
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Fourth look: promises and wrong times hidden behind an excuse ("No doubt", "I've noted your visit for Monday"), with a suggested fix |
 | Wed Dec 23 | Claude Code (Opus 5.6) | Applied it, and closed the three wordings it still missed |
+| Wed Dec 23 | Claude Code (Opus 5.6) | Limited how many pieces one message may come in, and ended listening with the call. Both found by the separate reviewer |
