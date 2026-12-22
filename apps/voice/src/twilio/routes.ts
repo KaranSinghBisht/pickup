@@ -89,7 +89,7 @@ async function startRelayed(
   ticketId: string | undefined,
   callSid: string | undefined,
 ) {
-  const ticket = ticketId ? line.tickets.take(ticketId) : null;
+  const ticket = ticketId ? await line.connect(ticketId) : null;
   const business = ticket && (await store.getBusiness(ticket.businessId));
   if (!business) return null;
   const parent = ticket.parentId ? await store.getCall(ticket.parentId) : null;

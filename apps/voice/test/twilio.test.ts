@@ -67,6 +67,15 @@ describe("an incoming call", () => {
     expect(call).toMatchObject({ channel: "phone", callerNumber: CALLER, callerLanguage: "es", twilioCallSid: "CA1", emergency: "gas" });
   });
 
+  it("gets through after a run of callers who hung up before the line opened", async () => {
+    const line = await start({ CAP_CALL_MINUTES_PER_DAY: "12" });
+    const ring = (last: number) => webhook(line, "/twilio/voice", { From: `+1415555020${last}`, To: DEMO_NUMBER });
+    for (let last = 0; last < 9; last += 1) expect((await ring(last)).body).toContain("ConversationRelay");
+    const { received } = await relay(line, ticketIn((await ring(9)).body));
+    await waitFor(() => received.length >= 1);
+    expect((await line.store.listCalls("demo"))[0]).toMatchObject({ status: "live", callerNumber: "+14155550209" });
+  });
+
   it("uses each ticket once", async () => {
     const line = await start();
     const { body } = await webhook(line, "/twilio/voice", { From: CALLER, To: DEMO_NUMBER });
@@ -87,7 +96,9 @@ describe("an incoming call", () => {
 
   it("counts calls in progress against today's minutes", async () => {
     const line = await start({ CAP_CALL_MINUTES_PER_DAY: "6", CAP_CALL_SECONDS: "360" });
-    expect((await webhook(line, "/twilio/voice", { From: CALLER, To: DEMO_NUMBER })).body).toContain("<Connect");
+    const first = await webhook(line, "/twilio/voice", { From: CALLER, To: DEMO_NUMBER });
+    const { received } = await relay(line, ticketIn(first.body));
+    await waitFor(() => received.length >= 1);
     const other = await webhook(line, "/twilio/voice", { From: "+14155550199", To: DEMO_NUMBER });
     expect(other.body).toContain("<Say");
   });

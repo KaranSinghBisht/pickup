@@ -6,10 +6,14 @@ import { today, type Store } from "../store/store.js";
 
 /** Time after which a call that was let in but never settled stops holding room. */
 const GRACE_SECONDS = 120;
+/** All a call holds until its line opens, because callers can hang up before that and nobody tells us. */
+const CONNECTING_SECONDS = 30;
 /** The rest of the day's minutes and model money is kept for people on the phone. */
 const SHARE_FOR_OTHERS = 2 / 3;
 /** People who hide their number are counted together, or hiding it would be a way past the limit. */
 const HIDDEN_NUMBER = "hidden";
+/** They're many people, so together they get as many calls as this many numbers. */
+const HIDDEN_CALLERS = 10;
 
 /** Who starts a call: someone ringing us, us ringing someone, or a visitor in their browser. */
 export type CallSource = "incoming" | "outgoing" | "browser";
@@ -18,8 +22,10 @@ export type SpendingFor = CallRecord["channel"] | "draft";
 
 const hashCaller = (number: string) => createHash("sha256").update(number).digest("hex").slice(0, 24);
 
-/** Permission to make one call, holding its longest possible length against today's minutes. */
+/** Permission for one call, holding time against today's minutes. */
 export interface Admission {
+  source: CallSource;
+  /** The time held, which is also how long the call may last once its line is open. */
   seconds: number;
   expiresAt: number;
 }
@@ -51,14 +57,27 @@ export class DailyLimits {
     const admission = this.hold(source, (await this.store.usage(this.day())).callSeconds);
     // Browser calls have no number. Each visitor has hourly limits instead.
     if (source === "browser") return admission;
-    const key = hashCaller(number ?? HIDDEN_NUMBER);
+    // Our calls to a number are counted apart, so missed call backs never stop a customer ringing in.
+    const key = hashCaller(source === "outgoing" ? `to ${number}` : (number ?? HIDDEN_NUMBER));
+    const most = number === null ? this.caps.callsPerCaller * HIDDEN_CALLERS : this.caps.callsPerCaller;
     // Counted first and checked after, so calls arriving together can't all pass.
     const { callers } = await this.store.addUsage(this.day(), { caller: key });
-    if ((callers[key] ?? 0) > this.caps.callsPerCaller) {
+    if ((callers[key] ?? 0) > most) {
       this.held.delete(admission);
       throw new AppError("caller_limit", 429, "That number has reached today's call limit. Please try again tomorrow.");
     }
     return admission;
+  }
+
+  /** The line is open, so the call takes its full length, or what's left of the day. Never less than it held. */
+  async connect(admission: Admission): Promise<void> {
+    if (admission.source === "outgoing") return;
+    const { callSeconds } = await this.store.usage(this.day());
+    this.held.delete(admission);
+    const left = Math.ceil(this.secondsLeft(admission.source, callSeconds));
+    admission.seconds = Math.max(admission.seconds, Math.min(this.caps.callSeconds, left));
+    admission.expiresAt = this.now().getTime() + (admission.seconds + GRACE_SECONDS) * 1000;
+    this.held.add(admission);
   }
 
   /** Swaps the time held for the time really used. Only the first report of a call's end counts. */
@@ -71,13 +90,20 @@ export class DailyLimits {
 
   /** Takes room for one call in a single step, so calls arriving together can't share the same minutes. */
   private hold(source: CallSource, usedSeconds: number): Admission {
-    const share = source === "incoming" ? 1 : SHARE_FOR_OTHERS;
-    const left = this.caps.minutesPerDay * 60 * share - usedSeconds - this.secondsHeld();
+    const left = this.secondsLeft(source, usedSeconds);
     if (left <= 0) throw new AppError("daily_limit", 429, "The line has reached today's call limit. Please try again tomorrow.");
-    const seconds = Math.min(this.caps.callSeconds, Math.ceil(left));
-    const admission = { seconds, expiresAt: this.now().getTime() + (seconds + GRACE_SECONDS) * 1000 };
+    // Calls we place tell us when they end, answered or not, so they can hold their full length from the start.
+    const isPlaced = source === "outgoing";
+    const seconds = Math.min(this.caps.callSeconds, Math.ceil(left), isPlaced ? Infinity : CONNECTING_SECONDS);
+    const heldFor = isPlaced ? seconds + GRACE_SECONDS : CONNECTING_SECONDS;
+    const admission = { source, seconds, expiresAt: this.now().getTime() + heldFor * 1000 };
     this.held.add(admission);
     return admission;
+  }
+
+  private secondsLeft(source: CallSource, usedSeconds: number): number {
+    const share = source === "incoming" ? 1 : SHARE_FOR_OTHERS;
+    return this.caps.minutesPerDay * 60 * share - usedSeconds - this.secondsHeld();
   }
 
   /**

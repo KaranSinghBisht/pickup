@@ -47,7 +47,7 @@ interface Placed {
 
 /** Real calls: answering them, placing them, and letting a browser make one. */
 export class PhoneLine {
-  readonly tickets = new OneTimeTokens<Ticket>(TICKET_MS);
+  private readonly tickets = new OneTimeTokens<Ticket>(TICKET_MS);
   private readonly placed = new OneTimeTokens<Placed>(PLACED_MS);
   private readonly browsers = new OneTimeTokens<{ businessId: string; visitorId: string }>(BROWSER_TOKEN_SECONDS * 1000);
 
@@ -67,6 +67,13 @@ export class PhoneLine {
       if (error instanceof AppError) return busyTwiml(business.profile);
       throw error;
     }
+  }
+
+  /** A call's line has opened. Gives its ticket once, with the call's full length held. */
+  async connect(ticketId: string): Promise<Ticket | null> {
+    const ticket = this.tickets.take(ticketId);
+    if (ticket) await this.deps.limits.connect(ticket.admission);
+    return ticket;
   }
 
   async callMe(business: Business, number: string, visitorId: string): Promise<void> {
