@@ -5,6 +5,7 @@ import { ScriptBrain } from "./brain/script/script-brain.js";
 import { closeUnfinishedCalls } from "./call/recover.js";
 import { loadConfig } from "./config.js";
 import { DailyLimits } from "./limits/daily.js";
+import { cleanDaily, deleteUntouched } from "./store/cleaning.js";
 import { FileStore } from "./store/file.js";
 import { seedDemo } from "./store/seed.js";
 import { twilioPhone } from "./twilio/phone.js";
@@ -21,6 +22,7 @@ async function main(): Promise<void> {
   const store = await FileStore.open(config.dataDir);
   await seedDemo(store, config.twilio?.demoNumber ?? null);
   const interrupted = await closeUnfinishedCalls(store, config.caps.callSeconds);
+  const deleted = await deleteUntouched(store);
   const limits = new DailyLimits(store, config.caps);
   const backup = new ScriptBrain();
   const brain = config.anthropicApiKey
@@ -29,6 +31,7 @@ async function main(): Promise<void> {
   const phone = config.twilio ? twilioPhone(config.twilio) : null;
   const app = await buildApp({ config, store, brain, backup, limits, phone, logger });
 
+  cleanDaily(store, app.log);
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
       void app.close().then(() => process.exit(0));
@@ -36,7 +39,7 @@ async function main(): Promise<void> {
   }
   // Without a public address there is nothing outside this machine to answer.
   await app.listen({ port: config.port, host: config.publicUrl ? "0.0.0.0" : "127.0.0.1" });
-  app.log.info({ brain: brain.kind, phone: phone !== null, interrupted }, "Pickup's voice server is ready");
+  app.log.info({ brain: brain.kind, phone: phone !== null, interrupted, deleted }, "Pickup's voice server is ready");
 }
 
 await main();

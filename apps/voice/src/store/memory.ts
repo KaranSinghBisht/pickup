@@ -1,5 +1,6 @@
 import type { Business, CallRecord } from "@pickup/core";
-import { emptyUsage, type Store, type Usage, type UsageChange } from "./store.js";
+import { dropUntouched, dropUnused, isUnfinished, makeRoomForCall } from "./room.js";
+import { emptyUsage, type Added, type Store, type Usage, type UsageChange } from "./store.js";
 
 export interface Snapshot {
   businesses: Record<string, Business>;
@@ -8,10 +9,14 @@ export interface Snapshot {
 }
 
 const DAYS_OF_USAGE = 7;
+/** Every change rewrites the whole file, so it has to stay small. */
+const MOST_CALLS = 2_000;
 
 /** Keeps everything in memory. The file store adds saving to disk. */
 export class MemoryStore implements Store {
   protected data: Snapshot = { businesses: {}, calls: {}, usage: {} };
+
+  constructor(private readonly mostCalls = MOST_CALLS) {}
 
   /** Called after every change; resolves when the change is safe. */
   protected async persist(): Promise<void> {}
@@ -34,11 +39,18 @@ export class MemoryStore implements Store {
     await this.persist();
   }
 
-  async addBusiness(business: Business, mostPerOwner: number) {
-    const owned = Object.values(this.data.businesses).filter(({ ownerId }) => ownerId === business.ownerId);
-    if (owned.length >= mostPerOwner) return false;
+  async addBusiness(business: Business, most: { perOwner: number; overall: number }): Promise<Added> {
+    const all = Object.values(this.data.businesses);
+    if (all.filter(({ ownerId }) => ownerId === business.ownerId).length >= most.perOwner) return "owner_full";
+    if (all.length >= most.overall && !dropUnused(this.data, new Date(business.createdAt))) return "store_full";
     await this.saveBusiness(business);
-    return true;
+    return "added";
+  }
+
+  async deleteUntouched(since: Date) {
+    const deleted = dropUntouched(this.data, since);
+    if (deleted > 0) await this.persist();
+    return deleted;
   }
 
   async getCall(id: string) {
@@ -46,8 +58,6 @@ export class MemoryStore implements Store {
   }
 
   async listUnfinishedCalls() {
-    const isUnfinished = (call: CallRecord) =>
-      call.status === "live" || call.status === "summarising" || call.decision?.status === "calling";
     return structuredClone(Object.values(this.data.calls).filter(isUnfinished));
   }
 
@@ -57,6 +67,7 @@ export class MemoryStore implements Store {
   }
 
   async saveCall(call: CallRecord) {
+    if (!this.data.calls[call.id]) makeRoomForCall(this.data, this.mostCalls);
     this.data.calls[call.id] = structuredClone(call);
     await this.persist();
   }

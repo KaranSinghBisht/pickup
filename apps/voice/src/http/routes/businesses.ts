@@ -7,7 +7,7 @@ import { maySeeCall, openBusiness, ownedBusiness } from "../access.js";
 import { countedVisitor, visitorOf } from "../auth.js";
 import type { Services } from "../services.js";
 
-const MAX_BUSINESSES = 20;
+const MOST_BUSINESSES = { perOwner: 20, overall: 1_000 };
 type ById = { Params: { id: string } };
 
 /** Checks what the shape alone can't: that dates and money can be spoken for this business. */
@@ -53,8 +53,11 @@ export function addBusinessRoutes(app: FastifyInstance, services: Services): voi
     const at = now().toISOString();
     const { ownerId } = visitor;
     const business: Business = { id: randomUUID(), ownerId, profile, phoneNumber: null, createdAt: at, updatedAt: at };
-    if (await store.addBusiness(business, MAX_BUSINESSES)) return business;
-    throw new AppError("too_many", 409, "You've set up as many businesses as we allow for now.");
+    const result = await store.addBusiness(business, MOST_BUSINESSES);
+    if (result === "added") return business;
+    if (result === "owner_full") throw new AppError("too_many", 409, "You've set up as many businesses as we allow for now.");
+    request.log.warn({ most: MOST_BUSINESSES.overall }, "No room for another business");
+    throw new AppError("store_full", 503, "We can't take on new businesses right now. Please try again tomorrow.");
   });
 
   app.get<ById>("/api/businesses/:id", (request) => openBusiness(store, request.params.id, visitorOf(request).ownerId));
