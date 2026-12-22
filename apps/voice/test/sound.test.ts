@@ -171,6 +171,13 @@ describe("listening in a practice call", () => {
     expect(await closed).toBe(1008);
   });
 
+  it("stops opening lines for a page that mutes over and over", async () => {
+    const { socket, deepgram, events } = await listening();
+    for (let turn = 0; turn < 40; turn += 1) for (const on of [false, true]) socket.send(JSON.stringify({ type: "listen", on }));
+    await waitFor(() => events().some((event) => event.type === "deaf" && event.failed));
+    expect(deepgram.lines.length).toBeLessThanOrEqual(20);
+  });
+
   it("ignores sound when nobody asked to be heard", async () => {
     const { socket, deepgram, say, voiced } = await practise();
     for (let piece = 0; piece < 300; piece += 1) socket.send(sound);

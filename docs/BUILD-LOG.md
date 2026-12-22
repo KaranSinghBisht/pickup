@@ -25,3 +25,5 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6) | Practice calls can use Deepgram: a natural voice in English and Spanish, and an open microphone that works out the language. Off until `DEEPGRAM_API_KEY` is set |
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Second re-check: promises beside a "no", ordinary callback sentences replaced, practice places per full IPv6 address |
 | Wed Dec 23 | Claude Code (Opus 5.6) | Fixed those: rules now judge each part of a sentence, and callbacks allow small talk, lengths of time and passing on a request |
+| Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | Found that a flooded practice call could freeze the voice server, and suggested a fix |
+| Wed Dec 23 | Claude Code (Opus 5.6) | Reproduced it, found it also worked without a call, and put one limit on every connection |

@@ -39,7 +39,10 @@ confirm. What was left is fixed and tested by the author: a "no" or a question n
   separate networks can still get past them and fill our 1,000 places, which refuses new sign-ups but deletes nothing.
 - On a callback, a day or time that isn't the owner's is stopped and theirs is said instead. It reads the ways of
   saying a time that we thought of, in English, Hindi and Spanish.
-- The sound path for practice calls (`apps/voice/src/practice/sound.ts`) was added after the last review and hasn't had one.
+- The limit on every connection (`apps/voice/src/limits/sockets.ts`) was added after a reviewer froze the voice server
+  with tiny messages sent after the goodbye. It's tested, but the reviewer hasn't re-checked it.
+- Nothing here limits how many connections one address opens, or a flood of ordinary web requests. The host in front of
+  the voice server has to do that.
 - Telling a recording from a person is a guess. When unsure, the owner is told so and can have the customer
   called again, within the daily limit for one number.
 - The price and promise rules are word patterns. They blocked every lie in our tests, which we wrote ourselves; new

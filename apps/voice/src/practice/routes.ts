@@ -11,6 +11,7 @@ import { openBusiness, openCall } from "../http/access.js";
 import { countedVisitor } from "../http/auth.js";
 import type { Services } from "../http/services.js";
 import type { Reserve } from "../limits/daily.js";
+import { cutOff } from "../limits/sockets.js";
 import type { Visitor } from "../limits/visitors.js";
 import { PracticeSound } from "./sound.js";
 
@@ -26,7 +27,6 @@ export interface PracticeTicket {
 export const PRACTICE_TOKEN_MS = 60_000;
 const TOO_MANY_OPEN = "Too many practice calls are open right now. End one, or try again in a minute.";
 const NORMAL = 1000;
-const POLICY_VIOLATION = 1008;
 
 function toPracticeEvent(event: CallEvent): PracticeEvent {
   if (event.type !== "text") return event;
@@ -97,7 +97,7 @@ export function addPracticeRoutes(app: FastifyInstance, services: Services): voi
 function refuse(socket: WebSocket, message: string): void {
   const problem: PracticeEvent = { type: "problem", message };
   socket.send(JSON.stringify(problem));
-  socket.close(POLICY_VIOLATION, "Refused");
+  cutOff(socket, "Refused");
 }
 
 function connect(services: Services, socket: WebSocket, request: FastifyRequest): void {

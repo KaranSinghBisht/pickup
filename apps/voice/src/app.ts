@@ -13,6 +13,7 @@ import { addCallRoutes } from "./http/routes/calls.js";
 import type { Services } from "./http/services.js";
 import type { DailyLimits } from "./limits/daily.js";
 import { OneTimeTokens } from "./limits/one-time.js";
+import { limitFrames } from "./limits/sockets.js";
 import { VisitorLimits } from "./limits/visitors.js";
 import { PracticePlaces } from "./practice/places.js";
 import { addPracticeRoutes, PRACTICE_TOKEN_MS, type PracticeTicket } from "./practice/routes.js";
@@ -68,6 +69,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   addErrorHandling(app);
   await app.register(formbody);
   await app.register(websocket, { options: { maxPayload: MESSAGE_LIMIT } });
+  app.websocketServer.on("connection", limitFrames);
   app.addHook("onRequest", async (request) => {
     if (request.routeOptions.url?.startsWith("/api/")) requireToken(request, config);
   });

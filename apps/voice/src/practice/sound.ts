@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Log } from "../call/session.js";
 import { describeError } from "../errors.js";
 import type { Reserve, Spending } from "../limits/daily.js";
+import { cutOff } from "../limits/sockets.js";
 import { SlidingWindow } from "../limits/window.js";
 import { costOfListening, costOfSpeaking } from "../speech/cost.js";
 import { SAMPLE_RATE, SpeechRefused, type Listener, type Speech } from "../speech/speech.js";
@@ -19,8 +20,9 @@ type Said = Extract<PracticeEvent, { type: "text" }>;
 const BYTES_PER_SECOND = SAMPLE_RATE * 2;
 /** The page sends about ten pieces of sound a second. */
 const PIECES_PER_MINUTE = 1_200;
+/** Each start opens a line to the speech service, so muting over and over is limited. */
+const LISTENS_PER_MINUTE = 20;
 const NOTHING = Buffer.alloc(0);
-const POLICY_VIOLATION = 1008;
 
 export interface SoundDeps {
   speech: Speech;
@@ -40,6 +42,7 @@ export interface SoundDeps {
  */
 export class PracticeSound {
   private readonly pieces = new SlidingWindow(PIECES_PER_MINUTE, 60_000);
+  private readonly listens = new SlidingWindow(LISTENS_PER_MINUTE, 60_000);
   private frames: Promise<void> = Promise.resolve();
   /** Goes up when the caller talks over the agent, so sentences nobody will hear aren't paid for. */
   private round = 0;
@@ -47,7 +50,11 @@ export class PracticeSound {
   private ears: { listener: Listener; spending: Promise<Spending>; bytes: number } | null = null;
 
   constructor(private readonly socket: WebSocket, private readonly deps: SoundDeps) {
-    socket.on("message", (data, isBinary) => (isBinary ? this.hear(data as Buffer) : this.control(data.toString())));
+    socket.on("message", (data, isBinary) => {
+      if (socket.readyState !== socket.OPEN) return this.stopListening();
+      if (isBinary) this.hear(data as Buffer);
+      else this.control(data.toString());
+    });
     socket.once("close", () => this.stopListening());
   }
 
@@ -92,6 +99,7 @@ export class PracticeSound {
 
   private startListening(): void {
     if (this.ears) return;
+    if (!this.listens.take("listens")) return this.sendEvent({ type: "deaf", failed: true });
     const { speech, languages, reserve, maxSeconds, log } = this.deps;
     const spending = reserve(costOfListening(maxSeconds));
     const listener = speech.listen(languages, {
@@ -123,7 +131,7 @@ export class PracticeSound {
   }
 
   private hear(sound: Buffer): void {
-    if (!this.pieces.take("pieces")) return this.socket.close(POLICY_VIOLATION, "Too much sound");
+    if (!this.pieces.take("pieces")) return cutOff(this.socket, "Too much sound");
     const { ears } = this;
     if (!ears) return;
     if (ears.bytes / BYTES_PER_SECOND >= this.deps.maxSeconds) return this.stopListening();
