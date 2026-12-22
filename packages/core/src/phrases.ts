@@ -13,6 +13,8 @@ export interface Phrases {
   promiseDeferral(owner: string): string;
   emergency: Record<EmergencyKind, (number: string) => string>;
   emergencyFollowUp(owner: string): string;
+  /** For the owner's message: the danger that was reported and what the caller was told to do. */
+  dangerReport: Record<EmergencyKind, (number: string) => { headline: string; text: string }>;
   abuseWarning: string;
   abuseEnd: string;
   timeLimit(owner: string): string;
@@ -35,6 +37,28 @@ const en: Phrases = {
     flood: (n) => `If it's safe, turn off your main water valve and stay away from sockets. If anyone is in danger, call ${n}.`,
   },
   emergencyFollowUp: (owner) => `I'm marking this as urgent for ${owner} right away.`,
+  dangerReport: {
+    gas: (n) => ({
+      headline: `Gas danger, told to call ${n}.`,
+      text: `The caller reported a gas leak or a smell of gas. They were told to get everyone outside and call ${n}.`,
+    }),
+    fire: (n) => ({
+      headline: `Fire, told to call ${n}.`,
+      text: `The caller reported a fire. They were told to get everyone out and call ${n}.`,
+    }),
+    injury: (n) => ({
+      headline: `Someone hurt, told to call ${n}.`,
+      text: `The caller reported that someone is hurt. They were told to call ${n} for medical help.`,
+    }),
+    electric: (n) => ({
+      headline: `Electrical danger, told to call ${n} if anyone is hurt.`,
+      text: `The caller reported an electrical danger. They were told to keep everyone away and call ${n} if anyone is hurt.`,
+    }),
+    flood: (n) => ({
+      headline: `Flooding, told to call ${n} if anyone is in danger.`,
+      text: `The caller reported flooding or a burst pipe. They were told to turn off the water if it's safe, and to call ${n} if anyone is in danger.`,
+    }),
+  },
   abuseWarning: "I'd like to help, but please keep it respectful or I'll have to end the call.",
   abuseEnd: "I'm ending the call now. Goodbye.",
   timeLimit: (owner) => `We're out of time on this call. I'll pass everything to ${owner}, who will call you back. Goodbye.`,
@@ -57,6 +81,28 @@ const hi: Phrases = {
     flood: (n) => `अगर सुरक्षित हो तो पानी का मेन वाल्व बंद कर दीजिए और बिजली के सॉकेट से दूर रहिए। कोई ख़तरे में हो तो ${n} पर कॉल कीजिए।`,
   },
   emergencyFollowUp: (owner) => `${owner} को यह अभी ज़रूरी बताकर भेजा जा रहा है।`,
+  dangerReport: {
+    gas: (n) => ({
+      headline: `गैस का ख़तरा, ${n} पर कॉल करने को कहा गया।`,
+      text: `कॉल पर गैस लीक या गैस की बदबू की बात बताई गई। सबको बाहर ले जाने और ${n} पर कॉल करने को कहा गया।`,
+    }),
+    fire: (n) => ({
+      headline: `आग लगी है, ${n} पर कॉल करने को कहा गया।`,
+      text: `कॉल पर आग लगने की बात बताई गई। सबको बाहर निकालने और ${n} पर कॉल करने को कहा गया।`,
+    }),
+    injury: (n) => ({
+      headline: `किसी को चोट लगी है, ${n} पर कॉल करने को कहा गया।`,
+      text: `कॉल पर किसी को चोट लगने की बात बताई गई। मेडिकल मदद के लिए ${n} पर कॉल करने को कहा गया।`,
+    }),
+    electric: (n) => ({
+      headline: `बिजली का ख़तरा, चोट लगी हो तो ${n} पर कॉल करने को कहा गया।`,
+      text: `कॉल पर बिजली के ख़तरे की बात बताई गई। सबको दूर रखने और किसी को चोट लगी हो तो ${n} पर कॉल करने को कहा गया।`,
+    }),
+    flood: (n) => ({
+      headline: `पानी भर रहा है, ख़तरा हो तो ${n} पर कॉल करने को कहा गया।`,
+      text: `कॉल पर पाइप फटने या पानी भरने की बात बताई गई। सुरक्षित हो तो पानी बंद करने और कोई ख़तरे में हो तो ${n} पर कॉल करने को कहा गया।`,
+    }),
+  },
   abuseWarning: "आपकी मदद ज़रूर होगी, लेकिन कृपया तमीज़ से बात कीजिए, वरना कॉल काटनी पड़ेगी।",
   abuseEnd: "यह कॉल अब यहीं ख़त्म होती है। नमस्ते।",
   timeLimit: (owner) => `इस कॉल का समय पूरा हो गया है। सारी जानकारी ${owner} तक पहुँचा दी जाएगी और आपको कॉल आएगी। नमस्ते।`,
@@ -79,6 +125,28 @@ const es: Phrases = {
     flood: (n) => `Si es seguro, cierre la llave principal del agua y aléjese de los enchufes. Si alguien está en peligro, llame al ${n}.`,
   },
   emergencyFollowUp: (owner) => `Le aviso a ${owner} ahora mismo que es urgente.`,
+  dangerReport: {
+    gas: (n) => ({
+      headline: `Peligro de gas, se le indicó llamar al ${n}.`,
+      text: `En la llamada se avisó de una fuga o un olor a gas. Se le indicó que salieran todos y que llamara al ${n}.`,
+    }),
+    fire: (n) => ({
+      headline: `Hay fuego, se le indicó llamar al ${n}.`,
+      text: `En la llamada se avisó de un incendio. Se le indicó que salieran todos y que llamara al ${n}.`,
+    }),
+    injury: (n) => ({
+      headline: `Hay alguien herido, se le indicó llamar al ${n}.`,
+      text: `En la llamada se avisó de que hay alguien herido. Se le indicó que llamara al ${n} para pedir ayuda médica.`,
+    }),
+    electric: (n) => ({
+      headline: `Peligro eléctrico, se le indicó llamar al ${n} si hay heridos.`,
+      text: `En la llamada se avisó de un peligro eléctrico. Se le indicó que mantuviera a todos lejos y que llamara al ${n} si hay alguien herido.`,
+    }),
+    flood: (n) => ({
+      headline: `Inundación, se le indicó llamar al ${n} si hay peligro.`,
+      text: `En la llamada se avisó de una inundación o una tubería rota. Se le indicó que cerrara el agua si es seguro y que llamara al ${n} si alguien está en peligro.`,
+    }),
+  },
   abuseWarning: "Quiero ayudarle, pero por favor hable con respeto o tendré que terminar la llamada.",
   abuseEnd: "Voy a terminar la llamada. Adiós.",
   timeLimit: (owner) => `Se acabó el tiempo de esta llamada. Le paso todo a ${owner}, que le devolverá la llamada. Adiós.`,

@@ -3,6 +3,7 @@ import type { Brain, CallNotes } from "../brain/brain.js";
 import { describeError } from "../errors.js";
 import type { Store } from "../store/store.js";
 import type { CallbackResult } from "./callback-flow.js";
+import { withDangers } from "./danger.js";
 import type { Log } from "./session.js";
 
 export interface WriteUpTools {
@@ -30,7 +31,7 @@ function withTranslations(call: CallRecord, translations: CallNotes["translation
 
 /** Writes the owner's notes for a call a customer made. */
 export async function writeUpInbound(tools: WriteUpTools, profile: BusinessProfile, call: CallRecord): Promise<void> {
-  const { lead, summary, translations } = await takeNotes(tools, profile, call);
+  const { lead, summary, translations } = withDangers(await takeNotes(tools, profile, call), profile, call);
   await tools.store.updateCall(call.id, (current) => ({
     ...current,
     lead,
