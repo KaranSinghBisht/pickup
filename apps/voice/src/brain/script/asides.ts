@@ -1,14 +1,6 @@
-import {
-  formatPrice,
-  LANGUAGES,
-  normalise,
-  PHRASES,
-  wholeWords,
-  type BusinessProfile,
-  type LanguageCode,
-  type Service,
-} from "@pickup/core";
+import { normalise, PHRASES, wholeWords, type BusinessProfile, type LanguageCode, type Turn } from "@pickup/core";
 import { LINES } from "./lines.js";
+import { answerPrice } from "./prices.js";
 
 export type Aside = "price" | "hours" | "booking" | "identity" | "language" | "other";
 
@@ -16,7 +8,7 @@ const QUESTION = wholeWords(
   "how much|what|when|where|how|which|do you|does|can you|could you|will you|would you|are you|is it|is there|क्या|कब|कितन[\\p{L}\\p{M}]*|कौन|कहाँ|कहां|cuánto|cuánta|cuál|qué|cuándo|dónde|puede|pueden|podría",
 );
 const PRICE = wholeWords(
-  "how much|price|prices|cost|costs|charge|quote|estimate|ballpark|rough (?:number|figure|idea|price)|कितने (?:का|की|के|रुपये|पैसे)?|कितना (?:खर्च|ख़र्च|लगेगा|पैसा)|कीमत|क़ीमत|दाम|रेट|चार्ज|cuánto (?:cuesta|cobra|cobran|sale|vale|es|sería)|precio|cuesta|presupuesto|tarifa",
+  "how much|price|prices|cost|costs|charge|quote|estimate|ballpark|rough (?:number|figure|idea|price)|कितने (?:का|की|के|में|रुपये|पैसे)|कितना (?:खर्च|ख़र्च|लगेगा|पैसा)|कीमत|क़ीमत|दाम|रेट|चार्ज|cuánto (?:me |nos )?(?:cuesta|cobra|cobran|cobraría|sale|vale|es|sería|por)|precio|cuesta|presupuesto|tarifa",
 );
 const PUSHING = wholeWords(
   "ballpark|rough (?:number|figure|idea|price)|just (?:tell|give) me|मोटा[- ]मोटा|अंदाज़ा|अंदाजा|más o menos|aproximad[oa]",
@@ -35,14 +27,7 @@ const LANGUAGE = wholeWords(
 );
 /** Ways a question starts that the word list above can't tell from a statement. */
 const ASKS = /^(?:so |and |but |ok(?:ay)?,? )?(?:am|is|are|do|does|did|can|could|will|would|should|have|has)\s/u;
-const GREETING =
-  /^(?:hi|hello|hey|namaste|नमस्ते|हैलो|हेलो|hola|buenos días|buenas tardes|buenas)[\s,.!।]*(?:there)?[\s,.!।]*$/u;
-const GOODBYE =
-  /^(?:ok(?:ay)?[, ]*)?(?:no[, ]+)?(?:thanks?(?: you)?[, ]*)?(?:bye|goodbye|that's all|that is all|that's it|nothing else|बस इतना ही|बस|अलविदा|eso es todo|nada más|adiós)(?:[\s,.!।]|$)/u;
-
 export const isQuestion = (text: string) => text.includes("?") || QUESTION.test(normalise(text));
-export const isGreeting = (text: string) => GREETING.test(normalise(text).trim());
-export const isGoodbye = (text: string) => GOODBYE.test(normalise(text).trim());
 
 /** The caller asked about something other than what we asked them. */
 export function asideIn(text: string): Aside | null {
@@ -56,32 +41,18 @@ export function asideIn(text: string): Aside | null {
   return text.includes("?") && (QUESTION.test(words) || ASKS.test(words)) ? "other" : null;
 }
 
-/** The service the caller seems to mean, judged by shared words. */
-function serviceIn(words: string, services: Service[]): Service | undefined {
-  return services.find((service) =>
-    normalise(service.name)
-      .split(/\s+/)
-      .some((word) => word.length > 3 && words.includes(word)),
-  );
+export interface Asked {
+  text: string;
+  history: readonly Turn[];
+  profile: BusinessProfile;
+  lang: LanguageCode;
 }
 
-function answerPrice(text: string, profile: BusinessProfile, lang: LanguageCode): string {
-  const deferral = PHRASES[lang].priceDeferral(profile.ownerName);
-  const priced = profile.services.filter((service) => service.price !== null);
-  const meant = serviceIn(normalise(text), profile.services);
-  if (meant?.price === null) return deferral;
-  const service = meant ?? priced[0];
-  if (!service || service.price === null) return deferral;
-  const price = formatPrice(service.price, profile.currency, LANGUAGES[lang].locale);
-  const line = LINES[lang].price(service.name, price);
-  return meant ? line : `${line} ${deferral}`;
-}
-
-export function answerAside(aside: Aside, text: string, profile: BusinessProfile, lang: LanguageCode): string {
+export function answerAside(aside: Aside, { text, history, profile, lang }: Asked): string {
   const lines = LINES[lang];
   switch (aside) {
     case "price":
-      return answerPrice(text, profile, lang);
+      return answerPrice(text, profile, lang, history);
     case "hours":
       return profile.hours ? lines.hours(profile.hours) : lines.hoursUnknown(profile.ownerName);
     case "booking":

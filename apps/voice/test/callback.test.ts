@@ -1,9 +1,9 @@
 import type { CallRecord, Decision, DecisionKind } from "@pickup/core";
 import { describe, expect, it } from "vitest";
-import { spokenTime } from "../src/call/callback-lines.js";
+import { callbackOpening, spokenTime } from "../src/call/callback-lines.js";
 import { newCall } from "../src/call/record.js";
 import { MemoryStore } from "../src/store/memory.js";
-import { business, startLine, waitFor } from "./helpers.js";
+import { business, profile, startLine, waitFor } from "./helpers.js";
 
 const IN_TWO_DAYS = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -84,5 +84,27 @@ describe("spokenTime", () => {
     expect(spokenTime(at, "en", "Asia/Kolkata", now)).toMatch(/^Thursday at 6:00\sPM$/u);
     expect(spokenTime(at, "hi", "Asia/Kolkata", now)).toBe("गुरुवार शाम 6 बजे");
     expect(spokenTime(at, "es", "Asia/Kolkata", now)).toMatch(/^jueves a las 6:00/u);
+  });
+});
+
+describe("callback punctuation", () => {
+  const jobs = { en: "Do you do haircuts on Saturday?", hi: "क्या आप शनिवार को काम करते हैं?", es: "¿Hacen cortes el sábado?" };
+  const cases = (["en", "hi", "es"] as const).flatMap((lang) =>
+    (["accept", "call_back", "decline"] as const).map((decision) => ({ lang, decision })),
+  );
+
+  it.each(cases)("ends each sentence once ($lang, $decision)", ({ lang, decision }) => {
+    // 9:30 PM is where Spanish writes "p.m." and the sentence adds its own full stop.
+    for (const when of ["2026-12-24T16:00:00Z", null]) {
+      const input = { profile: profile(), lang, decision, when, job: jobs[lang], now: new Date("2026-12-22T06:00:00Z") };
+      const { hello, plan } = callbackOpening(input);
+      for (const line of [hello, plan]) expect(line).not.toMatch(/[.?!।]\s*[.।]/u);
+      expect(hello.endsWith(jobs[lang])).toBe(true);
+    }
+  });
+
+  it("says the Spanish time cleanly", () => {
+    const input = { profile: profile(), lang: "es", decision: "accept", when: "2026-12-24T16:00:00Z", job: "Puerta", now: new Date("2026-12-22T06:00:00Z") } as const;
+    expect(callbackOpening(input).plan).toMatch(/a las 9:30\sp\.m\. ¿Le parece bien\?$/u);
   });
 });

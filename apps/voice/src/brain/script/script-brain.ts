@@ -1,8 +1,10 @@
 import { PHRASES, type BusinessProfile, type CallRecord } from "@pickup/core";
 import type { Brain, CallbackPlan, ReplyEvent, ReplyRequest } from "../brain.js";
-import { answerAside, asideIn, isGoodbye } from "./asides.js";
+import { tidyEnds } from "../../text.js";
+import { answerAside, asideIn } from "./asides.js";
 import { readAnswer } from "./callback.js";
 import { draftFromSentence } from "./draft.js";
+import { hear } from "./heard.js";
 import { readIntake } from "./intake.js";
 import { LINES } from "./lines.js";
 import { writeNotes } from "./notes.js";
@@ -21,7 +23,7 @@ export class ScriptBrain implements Brain {
 
   async *reply(request: ReplyRequest): AsyncIterable<ReplyEvent> {
     const { text, ends } = request.callback ? this.answerOnCallback(request) : this.intakeReply(request);
-    yield { type: "text", token: text };
+    yield { type: "text", token: tidyEnds(text) };
     if (ends) yield { type: "end_call" };
   }
 
@@ -30,18 +32,19 @@ export class ScriptBrain implements Brain {
     const caller = history.findLast((turn) => turn.who === "caller")?.text ?? "";
     const { answers, next, tookLast } = readIntake(history);
     const aside = asideIn(caller);
-    const answer = aside && !(aside === "other" && tookLast) ? answerAside(aside, caller, profile, lang) : null;
-    if (!next || (isGoodbye(caller) && answers.job)) {
+    const isAnswered = aside === "other" && tookLast;
+    const answer = aside && !isAnswered ? answerAside(aside, { text: caller, history, profile, lang }) : null;
+    if (!next || hear(caller).saidGoodbye) {
       return { text: [answer, PHRASES[lang].farewell(profile.ownerName)].filter(Boolean).join(" "), ends: true };
     }
-    const opener = answer ?? (answers.job ? lines.thanks : null);
+    const opener = answer ?? (answers.job || tookLast ? lines.thanks : null);
     return { text: [opener, lines.ask[next](profile.ownerName)].filter(Boolean).join(" "), ends: false };
   }
 
   private answerOnCallback({ profile, history, lang }: ReplyRequest): ScriptedReply {
     const caller = history.findLast((turn) => turn.who === "caller")?.text ?? "";
     const aside = asideIn(caller);
-    const answer = aside ? answerAside(aside, caller, profile, lang) : null;
+    const answer = aside ? answerAside(aside, { text: caller, history, profile, lang }) : null;
     return { text: [answer, LINES[lang].callbackAgain].filter(Boolean).join(" "), ends: false };
   }
 

@@ -1,4 +1,5 @@
 import { LANGUAGES, type BusinessProfile, type DecisionKind, type LanguageCode } from "@pickup/core";
+import { tidyEnds } from "../text.js";
 
 interface CallbackLines {
   hello(business: string, owner: string, job: string): string;
@@ -101,5 +102,8 @@ export function callbackOpening(input: {
   const lines = CALLBACK_LINES[lang];
   const time = when ? spokenTime(when, lang, profile.timezone, now) : null;
   const shortJob = job.replace(/[\s.।]+$/u, "").slice(0, 160);
-  return { hello: lines.hello(profile.name, profile.ownerName, shortJob), plan: lines.plan[decision](profile.ownerName, time) };
+  return {
+    hello: tidyEnds(lines.hello(profile.name, profile.ownerName, shortJob)),
+    plan: tidyEnds(lines.plan[decision](profile.ownerName, time)),
+  };
 }

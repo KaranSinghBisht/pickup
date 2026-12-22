@@ -1,9 +1,13 @@
 import { detectEmergency, normalise, wholeWords, type Turn, type Urgency } from "@pickup/core";
-import { asideIn, isGoodbye, isGreeting } from "./asides.js";
+import { asideIn } from "./asides.js";
+import { hear, type Heard } from "./heard.js";
 import { SLOTS, type Slot } from "./lines.js";
+import { nameFromAnswer } from "./names.js";
 
 export interface Intake {
   answers: Partial<Record<Slot, string>>;
+  /** A phone number they gave, as they said it. */
+  phone: string | null;
   /** The next thing to ask, or null when there's nothing left to ask. */
   next: Slot | null;
   /** True when the caller's latest words were taken as an answer. */
@@ -31,35 +35,57 @@ function slotAsked(turn: Turn, fallback: Slot | null): Slot | null {
   return ASKED.find(([, pattern]) => pattern.test(lastQuestion))?.[0] ?? null;
 }
 
-const LEAD_INS: Partial<Record<Slot, RegExp>> = {
-  name: /^(?:(?:hi|yes|ok|okay|sure|जी|sí)[, ]+)?(?:my name is|my name's|the name's|i'm|i am|it's|this is|मेरा नाम|मैं|me llamo|mi nombre es|soy)\s+/iu,
-  area: /^(?:(?:it's|it is|we're|i'm|i am|estoy|está|es)\s+)?(?:in|at|on|near|en)\s+/iu,
-};
+const PLACE_LEAD_IN = /^(?:(?:it's|it is|we're|i'm|i am|i live|estoy|estamos|está|es|vivo)\s+)?(?:in|at|on|en)\s+/iu;
+const HINDI_PLACE_START = /^(?:मैं|हम)\s+(?=.+\s(?:में|पर)(?:\s|$))/u;
+const HINDI_PLACE_END = /\s+(?:में|पर)(?:\s+(?:रहत[ाेी]\s+)?(?:है|हैं|हूँ|हूं))?$/u;
+/** Says where they are, whatever we asked: "I'm at …", but not "I'm in a hurry". */
+const SAYS_PLACE = /^(?:i'm|i am|we're|i live|estoy|estamos|vivo)\s+(?:in|at|on|near|en)\s+(?!(?:a|an|the|un|una)\s+(?:hurry|rush|meeting|apuro|reunión))/iu;
+const SAYS_PLACE_HINDI = /^(?:मैं|हम)\s+(?!(?:बहुत\s+)?(?:जल्दी|मीटिंग|परेशानी)\s).+\s(?:में|पर)\s+(?:रहत[ाेी]\s+)?(?:हूँ|हूं|हैं)$/u;
+/** They can't or won't say, so asking again would only annoy them. */
+const NO_ANSWER =
+  /^(?:(?:i'd |i would )?(?:rather|prefer) not(?: to)?(?: say)?|(?:i )?(?:don't|do not) (?:know|want to say)|(?:i'm )?not sure|prefiero no decir\p{L}*|no (?:lo )?sé|no quiero decir\p{L}*|(?:मुझे )?(?:पता|मालूम) नहीं|नहीं बताना(?: है)?)$/iu;
 
-function clean(slot: Slot, text: string): string {
-  const trimmed = text.trim().replace(LEAD_INS[slot] ?? /^$/, "").replace(/[\s.,!।]+$/u, "");
-  const bare = slot === "name" ? trimmed.replace(/\s+(?:है|हूँ|हूं|here|speaking)$/u, "") : trimmed;
-  return bare.slice(0, slot === "name" ? 60 : 300);
+const capitalise = (text: string) => text.replace(/^([¿¡"\s]*)(\p{L})/u, (_, marks: string, letter: string) => marks + letter.toUpperCase());
+
+/** The answer as it will be shown to the owner, or null when it can't be one. */
+function answerFor(slot: Slot, said: string): string | null {
+  const text = said.replace(/[\s.,!।]+$/u, "");
+  if (slot === "name") return nameFromAnswer(text);
+  const place = slot === "area" ? text.replace(PLACE_LEAD_IN, "").replace(HINDI_PLACE_START, "").replace(HINDI_PLACE_END, "") : text;
+  return (slot === "job" ? capitalise(place) : place).slice(0, 300) || null;
 }
 
 function isJobToo(text: string): boolean {
   return text.trim().split(/\s+/).length >= WORDS_FOR_A_JOB;
 }
 
-function fills(slot: Slot | null, text: string): slot is Slot {
-  if (!slot || isGreeting(text) || isGoodbye(text)) return false;
+/** Whether these words answer a question at all, or only ask one of their own. */
+function answers(slot: Slot, text: string): boolean {
   const aside = asideIn(text);
   // "Can you fix my tap?" is a question, but it's also the job.
   return aside === null || (slot === "job" && (aside === "other" || isJobToo(text)));
 }
 
+/** Where to file what was said: usually under what we asked, but not always. */
+function slotFor(asked: Slot | null, heard: Heard, isDanger: boolean, known: Intake["answers"]): Slot | null {
+  if (!heard.rest) return null;
+  // Danger can be the reason for the call. It's never someone's address or name.
+  if (isDanger) return known.job ? null : "job";
+  const slot = asked ?? (known.job ? null : "job");
+  const words = heard.rest.replace(/[\s.,!।]+$/u, "");
+  const isPlace = !known.area && (SAYS_PLACE.test(words) || SAYS_PLACE_HINDI.test(words));
+  if (slot && slot !== "job" && isPlace) return "area";
+  return slot === "name" && heard.name ? null : slot;
+}
+
 /** Reads what the caller has told us so far straight from the transcript. */
 export function readIntake(history: readonly Turn[]): Intake {
-  const answers: Intake["answers"] = {};
+  const known: Intake["answers"] = {};
   const asks = new Map<Slot, number>([["job", 1]]);
+  let phone: string | null = null;
   let asked: Slot | null = "job";
   let tookLast = false;
-  const nextSlot = () => SLOTS.find((slot) => !answers[slot] && (asks.get(slot) ?? 0) < MAX_ASKS) ?? null;
+  const nextSlot = () => SLOTS.find((slot) => !known[slot] && (asks.get(slot) ?? 0) < MAX_ASKS) ?? null;
 
   for (const turn of history) {
     if (turn.who === "agent") {
@@ -68,13 +94,20 @@ export function readIntake(history: readonly Turn[]): Intake {
       if (asked) asks.set(asked, (asks.get(asked) ?? 0) + 1);
       continue;
     }
-    if (detectEmergency(turn.text)) answers.urgency ??= turn.text;
-    const slot: Slot | null = asked ?? (answers.job ? null : "job");
-    tookLast = fills(slot, turn.text);
-    if (fills(slot, turn.text)) answers[slot] = clean(slot, turn.text);
+    const heard = hear(turn.text);
+    const isDanger = detectEmergency(turn.text) !== null;
+    if (isDanger) known.urgency ??= turn.text;
+    if (heard.name) known.name = heard.name;
+    phone = heard.phone ?? phone;
+    const slot = slotFor(asked, heard, isDanger, known);
+    const declined = NO_ANSWER.test(heard.rest);
+    if (declined && asked) asks.set(asked, MAX_ASKS);
+    const answer = slot && !declined && answers(slot, heard.rest) ? answerFor(slot, heard.rest) : null;
+    if (slot && answer) known[slot] = answer;
+    tookLast = answer !== null || heard.name !== null || heard.phone !== null;
     asked = null;
   }
-  return { answers, next: nextSlot(), tookLast };
+  return { answers: known, phone, next: nextSlot(), tookLast };
 }
 
 const SOON = wholeWords(
