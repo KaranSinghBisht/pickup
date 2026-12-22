@@ -8,7 +8,7 @@ import { bindSocket } from "../call/socket.js";
 import type { Config } from "../config.js";
 import { AppError, notFound } from "../errors.js";
 import { openBusiness, openCall } from "../http/access.js";
-import { visitorOf } from "../http/auth.js";
+import { countedVisitor } from "../http/auth.js";
 import type { Services } from "../http/services.js";
 
 export interface PracticeTicket {
@@ -55,7 +55,7 @@ export function addPracticeRoutes(app: FastifyInstance, services: Services): voi
   const { config, store, visitors, practice, practising } = services;
 
   app.post("/api/practice", async (request): Promise<PracticeSession> => {
-    const visitor = visitorOf(request);
+    const visitor = countedVisitor(request, config);
     const { businessId, callbackFor } = PracticeRequest.parse(request.body);
     const business = await openBusiness(store, businessId, visitor.ownerId);
     if (callbackFor) {

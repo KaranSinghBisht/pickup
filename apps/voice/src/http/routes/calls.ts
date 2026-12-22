@@ -3,13 +3,13 @@ import type { FastifyInstance } from "fastify";
 import { decide } from "../../call/decisions.js";
 import { AppError, describeError, phoneNotConnected } from "../../errors.js";
 import { openBusiness, openCall } from "../access.js";
-import { visitorOf } from "../auth.js";
+import { countedVisitor, visitorOf } from "../auth.js";
 import type { Services } from "../services.js";
 
 type ById = { Params: { id: string } };
 
 export function addCallRoutes(app: FastifyInstance, services: Services): void {
-  const { store, visitors, line, now } = services;
+  const { config, store, visitors, line, now } = services;
 
   app.get<ById>("/api/calls/:id", async (request) => (await openCall(store, request.params.id, visitorOf(request).ownerId)).call);
 
@@ -17,12 +17,12 @@ export function addCallRoutes(app: FastifyInstance, services: Services): void {
     const visitor = visitorOf(request);
     const choice = DecisionRequest.parse(request.body);
     const { business, call } = await openCall(store, request.params.id, visitor.ownerId);
-    if (line && call.channel === "phone") visitors.takePhone(visitor);
+    if (line && call.channel === "phone") visitors.takePhone(countedVisitor(request, config));
     return decide({ store, callBack: line?.callBack ?? null, log: request.log, now }, business, call.id, choice);
   });
 
   app.post("/api/voice-token", async (request) => {
-    const visitor = visitorOf(request);
+    const visitor = countedVisitor(request, config);
     const { businessId } = VoiceTokenRequest.parse(request.body);
     if (!line) throw phoneNotConnected();
     const business = await openBusiness(store, businessId, visitor.ownerId);
@@ -31,7 +31,7 @@ export function addCallRoutes(app: FastifyInstance, services: Services): void {
   });
 
   app.post("/api/call-me", async (request) => {
-    const visitor = visitorOf(request);
+    const visitor = countedVisitor(request, config);
     const { number, businessId } = CallMeRequest.parse(request.body);
     // Nobody checks who owns the number, so a stranger may only ever be rung with our own words.
     if (businessId !== DEMO_BUSINESS_ID) throw new AppError("demo_only", 403, "We can only ring you from the demo business. Try yours with a practice call.");

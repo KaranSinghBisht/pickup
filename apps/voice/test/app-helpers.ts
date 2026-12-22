@@ -11,6 +11,7 @@ import { OWNER } from "./helpers.js";
 export const PUBLIC_URL = "https://voice.example.test";
 export const API_TOKEN = "a-long-random-test-token";
 export const AUTH_TOKEN = "twilio-auth-token-for-tests";
+export const VISITOR_IP = "203.0.113.7";
 export const DEMO_NUMBER = "+15125550100";
 
 export const TWILIO_ENV = {
@@ -39,7 +40,7 @@ export interface TestApp {
   app: FastifyInstance;
   store: MemoryStore;
   phone: FakePhone;
-  api(method: "GET" | "POST" | "PUT", url: string, payload?: object, owner?: string): Promise<{ status: number; body: any }>;
+  api(method: "GET" | "POST" | "PUT", url: string, payload?: object, owner?: string, ip?: string | null): Promise<{ status: number; body: any }>;
 }
 
 export async function testApp(env: Record<string, string> = {}, change: Partial<AppDeps> = {}): Promise<TestApp> {
@@ -54,8 +55,9 @@ export async function testApp(env: Record<string, string> = {}, change: Partial<
   await app.ready();
   return {
     app, store, phone,
-    async api(method, url, payload, owner = OWNER) {
-      const headers = { authorization: `Bearer ${config.apiToken}`, "x-owner-id": owner, host: "127.0.0.1:8787" };
+    async api(method, url, payload, owner = OWNER, ip = VISITOR_IP) {
+      const from = ip === null ? {} : { "x-visitor-ip": ip };
+      const headers = { authorization: `Bearer ${config.apiToken}`, "x-owner-id": owner, host: "127.0.0.1:8787", ...from };
       const response = await app.inject({ method, url, headers, ...(payload ? { payload } : {}) });
       return { status: response.statusCode, body: response.body ? response.json() : null };
     },

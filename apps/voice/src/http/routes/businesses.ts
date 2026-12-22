@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import type { Draft } from "../../brain/brain.js";
 import { AppError, describeError } from "../../errors.js";
 import { maySeeCall, openBusiness, ownedBusiness } from "../access.js";
-import { visitorOf } from "../auth.js";
+import { countedVisitor, visitorOf } from "../auth.js";
 import type { Services } from "../services.js";
 
 const MAX_BUSINESSES = 20;
@@ -34,11 +34,11 @@ async function draft({ brain, backup }: Services, description: string, onProblem
 }
 
 export function addBusinessRoutes(app: FastifyInstance, services: Services): void {
-  const { store, visitors, now } = services;
+  const { config, store, visitors, now } = services;
 
   app.post("/api/draft", async (request): Promise<DraftResponse> => {
     const { description } = DraftRequest.parse(request.body);
-    visitors.takeDraft(visitorOf(request));
+    visitors.takeDraft(countedVisitor(request, config));
     return draft(services, description, (error) =>
       request.log.warn({ problem: describeError(error) }, "The model couldn't draft a profile, so the script did"),
     );

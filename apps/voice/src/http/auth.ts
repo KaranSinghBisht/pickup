@@ -31,6 +31,18 @@ export function requireToken(request: FastifyRequest, config: Config): void {
   }
 }
 
+/**
+ * For anything that costs money. The limits per address only work if the web app
+ * tells us the address, so on a server others can reach, going without is refused.
+ */
+export function countedVisitor(request: FastifyRequest, config: Config): Visitor {
+  const visitor = visitorOf(request);
+  if (visitor.ip === null && !config.loopbackOnly) {
+    throw new AppError("no_visitor_ip", 400, "Calls and drafts are off because this site isn't passing on visitors' addresses.");
+  }
+  return visitor;
+}
+
 /** The website gives each visitor a random id. Its format also rules out our own fixed ids. */
 const OwnerId = z.uuid();
 

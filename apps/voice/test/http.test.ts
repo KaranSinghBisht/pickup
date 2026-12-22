@@ -2,7 +2,7 @@ import { ApiError, Business, DraftResponse, Health, PracticeSession } from "@pic
 import { afterEach, describe, expect, it } from "vitest";
 import { newCall } from "../src/call/record.js";
 import { loadConfig } from "../src/config.js";
-import { testApp, type TestApp } from "./app-helpers.js";
+import { testApp, TWILIO_ENV, type TestApp } from "./app-helpers.js";
 import { FakeModel, OWNER, profile, STRANGER } from "./helpers.js";
 
 let current: TestApp | null = null;
@@ -154,6 +154,37 @@ describe("the owner's decision", () => {
     await line.api("POST", `/api/calls/${id}/decision`, decline);
     await line.store.updateCall(id, (call) => ({ ...call, decision: call.decision && { ...call.decision, status: "done" } }));
     expect((await line.api("POST", `/api/calls/${id}/decision`, decline)).body.error.code).toBe("already_done");
+  });
+});
+
+describe("a visitor whose address we aren't told", () => {
+  const COSTLY = [
+    ["/api/draft", { description: "I fix bikes in Austin" }],
+    ["/api/practice", { businessId: "demo" }],
+    ["/api/call-me", { number: "+14155550123" }],
+    ["/api/voice-token", { businessId: "demo" }],
+  ] as const;
+
+  it.each(COSTLY)("can't use %s on a server others can reach", async (url, body) => {
+    const line = await start(TWILIO_ENV);
+    expect(await line.api("POST", url, body, OWNER, null)).toMatchObject({ status: 400, body: { error: { code: "no_visitor_ip" } } });
+    expect((await line.api("POST", url, body, OWNER, "not an address")).status).toBe(400);
+    expect((await line.api("POST", url, body)).status).toBe(200);
+    expect(line.phone.placed.length).toBeLessThanOrEqual(1);
+  });
+
+  it("can't have a customer phoned back either", async () => {
+    const line = await start(TWILIO_ENV);
+    const id = await savedCall(line, "demo", OWNER);
+    await line.store.updateCall(id, (call) => ({ ...call, channel: "phone", callerNumber: "+14155550123" }));
+    const refused = await line.api("POST", `/api/calls/${id}/decision`, { kind: "decline", when: null }, OWNER, null);
+    expect(refused.body.error.code).toBe("no_visitor_ip");
+    expect(line.phone.placed).toEqual([]);
+  });
+
+  it("is fine on a server only this machine can reach", async () => {
+    const { api } = await start();
+    expect((await api("POST", "/api/practice", { businessId: "demo" }, OWNER, null)).status).toBe(200);
   });
 });
 
