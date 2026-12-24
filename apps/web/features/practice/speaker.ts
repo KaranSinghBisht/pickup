@@ -16,7 +16,8 @@ export class Speaker {
   /** Browsers only let sound start from a click, so this is called from one. */
   unlock(): void {
     this.context ??= new AudioContext();
-    void this.context.resume();
+    // It fails when the call ends before the sound has started. Then there's nothing left to play.
+    this.context.resume().catch(() => undefined);
   }
 
   say(sentence: Sentence): void {

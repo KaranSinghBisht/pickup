@@ -26,6 +26,7 @@ function systemPrompt(owner: LanguageCode, caller: LanguageCode): string {
 
 - Use only what the caller said. Leave a field null when they didn't say it.
 - job, area and callbackTime: short, in ${ownerLabel}. callerName: only the name, spelled the way ${ownerLabel} is written, such as Ravi for रवि when that's English.
+- callbackTime is shown to the owner as "Best time": when the caller would like the visit or a call back, such as "today after 4". If they gave both, say which is which.
 - urgency: emergency only when it can't wait until tomorrow, because someone is in danger, serious damage is happening now, or the caller calls it an emergency. soon when they'd like it today or this week, even if something is leaking or broken. flexible for no hurry, otherwise unknown.
 - headline: who and what, under ten words, in ${ownerLabel}.
 - text: two or three plain sentences in ${ownerLabel} with everything needed to decide whether to take the job. If there was danger, leave out the safety advice they were given, because it's reported separately.

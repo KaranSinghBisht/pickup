@@ -36,6 +36,13 @@ const FREE_OFFERS = wholeWords(
   "(?:\\d+ ?%|\\p{L}+ percent|\\d+ percent) (?:off|discount)|half (?:price|off)|waive[ds]?|on the house|mitad de precio|medio precio|आधे दाम|आधी कीमत|free (?:estimates?|quotes?|visits?|consultations?|delivery|inspections?|of charge)|no charge|discounts?|मुफ़्त|मुफ्त|फ्री|छूट|gratis|gratuit[oa]s?|sin costo|descuentos?",
 );
 
+/** Leaves the discount to the owner without saying there is one: "Asha will confirm any price or discount." */
+const LEFT_TO_OWNER = wholeWords(
+  "will confirm (?:any |the |all )?(?:prices?|pricing|costs?) (?:or|and) (?:any )?discounts?|will confirm any discounts?|" +
+    "will (?:confirm|tell you|let you know) (?:whether|if) (?:a |any )?discounts? (?:is|are) (?:possible|available)|" +
+    "confirmará (?:el |cualquier )?(?:precio|costo) (?:o|y) (?:cualquier )?descuentos?|confirmará cualquier descuento",
+);
+
 const SCALE: Record<string, number> = {
   k: 1_000, thousand: 1_000, "हज़ार": 1_000, "हजार": 1_000, mil: 1_000,
   lakh: 100_000, lakhs: 100_000, "लाख": 100_000,
@@ -81,7 +88,7 @@ export function priceProblem(sentence: string, profile: BusinessProfile): string
   const invented = amountsIn(sentence).filter((amount) => !approved.has(amount));
   if (invented.length > 0) return `Price not in the profile: ${invented.join(", ")}`;
   if (SPELLED_OUT.test(text) || (PRICE_WORDS.test(text) && LARGE_NUMBER.test(text))) return "A price in words can't be checked against the profile";
-  const offer = text.match(FREE_OFFERS)?.[0];
+  const offer = text.replace(LEFT_TO_OWNER, "").match(FREE_OFFERS)?.[0];
   if (offer && !ownerWords(profile).includes(offer)) return `Offer not in the profile: "${offer}"`;
   return null;
 }

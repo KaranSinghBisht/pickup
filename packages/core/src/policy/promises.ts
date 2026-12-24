@@ -1,5 +1,6 @@
 import { agreedDayIn, isAboutVisit } from "./agreed-days.ts";
 import { clausesUnless } from "./clauses.ts";
+import { NOTED_VISITS } from "./noted-visits.ts";
 import { firstMatch, normalise, wholeWords } from "./text.ts";
 
 const DAY = "today|tomorrow|tonight|this (?:morning|afternoon|evening)|monday|tuesday|wednesday|thursday|friday|saturday|sunday";
@@ -30,6 +31,7 @@ const COMMITMENTS = [
   wholeWords("(?:le|te|lo|la|los) (?:agend|reserv|program|confirm|apunt)(?:é|o|amos)|(?:he|hemos) (?:agendado|reservado|programado|confirmado)"),
   wholeWords("(?:llegarán|irán|vendrá|vendrán|iremos|llegaremos|iré|llegaré)|nos vemos|(?:va|van|voy|vamos) en camino|estar(?:á|án|é|emos) (?:allí|allá|ahí|en su \\p{L}+)"),
   wholeWords(`(?:cita|visita) (?:es|será|queda) (?:${DIA})`),
+  ...NOTED_VISITS,
 ];
 
 /** Words that make a commitment conditional or deny it, which is fine to say. "After 5" isn't a condition. */
