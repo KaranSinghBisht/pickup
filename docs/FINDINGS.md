@@ -28,6 +28,7 @@ involved, so listening and speaking time come on top.
 | Question | Measured |
 |---|---|
 | Time until Claude's first words (`claude-haiku-5-5`, 68 replies a run) | Half within 0.72 to 0.75 s, 95% within 0.88 to 1.39 s, over three runs |
+| The same, Thu Dec 24, with the full test suite and a web build running beside it | Half within 0.93 s, 95% within 1.35 s |
 | Time to write the owner's message (`claude-sonnet-5-6`) | Half within 2.5 s (3.2 s on the first run) |
 | Time to draft a business from one sentence | 2.9 to 4.2 s, four drafts |
 | Claude's cost | About $0.008 a call, message included. About $0.008 a draft |
