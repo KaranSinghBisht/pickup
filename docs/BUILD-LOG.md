@@ -41,3 +41,4 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Wed Dec 23 | Claude Code (Opus 5.6), separate reviewer | "Try again" on the error page now asks the server again. When storage is full, whoever takes up the most room loses calls first |
 | Wed Dec 23 | Claude Code (Opus 5.6) | README rewritten for what Pickup is now, and a first draft of the SLAY HACKS write-up |
 | Thu Dec 24 | Claude Code (Opus 5.6) | Screenshots for SLAY. Reading those calls showed four flaws, now fixed: "I've noted your visit for today" passed as harmless, two harmless lines about discounts were stopped, "Best time" stayed empty, and hanging up early left a browser error |
+| Thu Dec 24 | Claude Code (Opus 5.6), separate reviewer | Found that one of those fixes let real discounts through ("any discount of 20%"), and that the visit rule stopped some ordinary sentences. Both fixed the same morning |

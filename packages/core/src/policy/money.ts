@@ -36,11 +36,18 @@ const FREE_OFFERS = wholeWords(
   "(?:\\d+ ?%|\\p{L}+ percent|\\d+ percent) (?:off|discount)|half (?:price|off)|waive[ds]?|on the house|mitad de precio|medio precio|आधे दाम|आधी कीमत|free (?:estimates?|quotes?|visits?|consultations?|delivery|inspections?|of charge)|no charge|discounts?|मुफ़्त|मुफ्त|फ्री|छूट|gratis|gratuit[oa]s?|sin costo|descuentos?",
 );
 
-/** Leaves the discount to the owner without saying there is one: "Asha will confirm any price or discount." */
+const PERCENT = /%|(?<!\p{L})(?:percent|por ciento)(?!\p{L})|प्रतिशत/u;
+const WHEN_THEY_CALL =
+  "(?: with you| directamente con usted)?(?: directly)?(?: (?:when|once) \\p{L}+ (?:calls?|rings?|phones?|speaks?)(?: (?:to |with )?you)?(?: back)?| cuando (?:(?:le|te|lo|la) )?(?:llame|devuelva la llamada))?";
+/**
+ * Leaves the discount to the owner without saying there is one: "Asha will confirm any price or discount."
+ * It has to end the sentence, because "any discount of 20%" and "any discount, and you'll get one" are offers.
+ */
 const LEFT_TO_OWNER = wholeWords(
-  "will confirm (?:any |the |all )?(?:prices?|pricing|costs?) (?:or|and) (?:any )?discounts?|will confirm any discounts?|" +
+  "(?:will confirm (?:any |the |all )?(?:prices?|pricing|costs?) (?:or (?:any )?|and any )discounts?|will confirm any discounts?(?: or (?:estimates?|quotes?))?|" +
     "will (?:confirm|tell you|let you know) (?:whether|if) (?:a |any )?discounts? (?:is|are) (?:possible|available)|" +
-    "confirmará (?:el |cualquier )?(?:precio|costo) (?:o|y) (?:cualquier )?descuentos?|confirmará cualquier descuento",
+    "confirmará (?:el |cualquier )?(?:precio|costo) (?:o (?:cualquier )?|y cualquier )descuentos?|confirmará cualquier descuento)" +
+    `${WHEN_THEY_CALL}[.!]*$`,
 );
 
 const SCALE: Record<string, number> = {
@@ -88,7 +95,7 @@ export function priceProblem(sentence: string, profile: BusinessProfile): string
   const invented = amountsIn(sentence).filter((amount) => !approved.has(amount));
   if (invented.length > 0) return `Price not in the profile: ${invented.join(", ")}`;
   if (SPELLED_OUT.test(text) || (PRICE_WORDS.test(text) && LARGE_NUMBER.test(text))) return "A price in words can't be checked against the profile";
-  const offer = text.replace(LEFT_TO_OWNER, "").match(FREE_OFFERS)?.[0];
+  const offer = (PERCENT.test(text) ? text : text.replace(LEFT_TO_OWNER, "")).match(FREE_OFFERS)?.[0];
   if (offer && !ownerWords(profile).includes(offer)) return `Offer not in the profile: "${offer}"`;
   return null;
 }
