@@ -1,6 +1,7 @@
 import type { Health } from "@pickup/core";
-import { Hero } from "@/features/landing/hero";
-import { Availability, Finish, Rules, Steps } from "@/features/landing/sections";
+import { Scene } from "@/features/landing/scene";
+import { CallBack, HearCall, Rules, Start } from "@/features/landing/sections";
+import { TopBar } from "@/features/landing/top-bar";
 import { getHealth, VoiceServerError } from "@/lib/voice-server";
 
 /** The page still works when the voice server is down; it just can't offer the phone line. */
@@ -16,12 +17,15 @@ async function healthOrNull(): Promise<Health | null> {
 export default async function HomePage() {
   const health = await healthOrNull();
   return (
-    <main>
-      <Hero />
-      <Steps />
-      <Rules />
-      <Finish />
-      <Availability health={health} />
-    </main>
+    <>
+      <TopBar />
+      <main>
+        <Scene />
+        <HearCall />
+        <Rules />
+        <CallBack />
+      </main>
+      <Start health={health} />
+    </>
   );
 }

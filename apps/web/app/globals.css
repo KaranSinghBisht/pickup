@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Upright screens, which get the upright cut of the kitchen shot. */
+@custom-variant tall (@media (max-aspect-ratio: 4/5));
+
 @theme {
   --color-carbon: #2b2a8f;
   --color-carbon-deep: #1e1d6b;
@@ -14,15 +17,22 @@
   --color-answer: #0c7a45;
   --color-answer-deep: #096338;
   --color-urgent: #c4162f;
+  --color-worktop: #a8672f;
   --font-sans: var(--font-anek), system-ui, sans-serif;
   --text-display: clamp(2.5rem, 5vw, 4.1rem);
   --text-display--line-height: 1;
+  --text-hero: clamp(2.3rem, 4.5vw, 5.4rem);
+  --text-hero--line-height: 0.98;
+  --text-caption: clamp(1.6rem, 2.7vw, 2.35rem);
+  --text-caption--line-height: 1.18;
+  --text-statement: clamp(1.6rem, 3vw, 2.5rem);
+  --text-statement--line-height: 1.12;
   --text-title: clamp(1.8rem, 3.4vw, 2.6rem);
   --text-title--line-height: 1.04;
 }
 
 @layer base {
-  html { color: var(--color-ink); background: #fff; -webkit-font-smoothing: antialiased; }
+  html { scroll-behavior: smooth; color: var(--color-ink); background: #fff; -webkit-font-smoothing: antialiased; }
   body { font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.5; }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
@@ -64,6 +74,13 @@
 }
 .write-in { animation: write-in 480ms cubic-bezier(0.3, 0, 0.2, 1) both; animation-delay: calc(var(--line, 0) * 170ms + 250ms); }
 
+/* The owner's red pen, through each line of a sentence nobody will hear. */
+@keyframes strike { from { background-size: 0 0.11em; } to { background-size: 100% 0.11em; } }
+.strike {
+  background: linear-gradient(var(--color-urgent), var(--color-urgent)) 0 0.6em / 100% 0.11em no-repeat;
+  animation: strike 420ms cubic-bezier(0.3, 0, 0.2, 1) 200ms both;
+}
+
 @keyframes ring { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(-9deg); } 40%, 80% { transform: rotate(9deg); } }
 .ringing { animation: ring 700ms ease-in-out infinite; }
 
@@ -82,5 +99,6 @@
 li:target > .turn { outline: 3px solid var(--color-carbon); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .write-in, .ringing, .speaking > span, .stamp { animation: none; }
+  html { scroll-behavior: auto; }
+  .write-in, .ringing, .speaking > span, .stamp, .strike { animation: none; }
 }

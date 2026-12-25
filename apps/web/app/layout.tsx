@@ -21,7 +21,7 @@ export const viewport: Viewport = { themeColor: "#2b2a8f" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={anek.variable}>
+    <html lang="en" data-scroll-behavior="smooth" className={anek.variable}>
       <body>{children}</body>
     </html>
   );

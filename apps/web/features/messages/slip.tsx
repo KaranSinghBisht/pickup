@@ -39,6 +39,7 @@ function FieldRow({ field, notSaid, line, rule, animate }: { field: SlipField; n
     <div className={`flex items-baseline gap-3 border-b ${rule} py-1.5`}>
       <dt className="w-20 shrink-0 text-sm text-ink/75">{field.label}</dt>
       <dd
+        key={field.value}
         className={`min-h-6 min-w-0 flex-1 break-words font-semibold text-carbon ${animate ? "write-in" : ""}`}
         style={{ "--line": line } as React.CSSProperties}
       >
@@ -70,6 +71,7 @@ export function Slip({
           ))}
         </dl>
         <p
+          key={message}
           className={`mt-3 leading-snug font-medium text-carbon ${isLarge ? "text-lg" : "text-[1.0625rem]"} ${animate ? "write-in" : ""}`}
           style={{ "--line": fields.length } as React.CSSProperties}
         >
