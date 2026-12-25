@@ -1,13 +1,16 @@
+import { EventEmitter } from "node:events";
 import { PracticeEvent, PracticeSession } from "@pickup/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
+import type { Spending } from "../src/limits/daily.js";
+import { PracticeSound } from "../src/practice/sound.js";
 import { costOfListening, costOfSpeaking } from "../src/speech/cost.js";
 import { Deepgram } from "../src/speech/deepgram.js";
 import { Turn } from "../src/speech/turn.js";
 import { today } from "../src/store/store.js";
 import { testApp, type TestApp } from "./app-helpers.js";
 import { fakeDeepgram, results } from "./fake-deepgram.js";
-import { waitFor } from "./helpers.js";
+import { silentLog, waitFor } from "./helpers.js";
 
 const closers: (() => unknown)[] = [];
 afterEach(async () => {
@@ -212,6 +215,51 @@ describe("listening in a practice call", () => {
     for (let turn = 0; turn < 40; turn += 1) for (const on of [false, true]) socket.send(JSON.stringify({ type: "listen", on }));
     await waitFor(() => events().some((event) => event.type === "deaf" && event.failed));
     expect(deepgram.lines.length).toBeLessThanOrEqual(20);
+  });
+
+  describe("before the money for it is set aside", () => {
+    /** One call's sound with a budget that answers when the test says so. */
+    function waiting() {
+      const socket = Object.assign(new EventEmitter(), { readyState: 1, OPEN: 1, sent: [] as unknown[], send(frame: string) { this.sent.push(JSON.parse(frame)); } });
+      const line = { heard: 0, stopped: false, hear: (piece: Buffer) => void (line.heard += piece.length), stop: () => void (line.stopped = true) };
+      const listen = vi.fn(() => line);
+      const settle = vi.fn(async () => undefined);
+      const answer = { yes: () => undefined as void, no: () => undefined as void };
+      const reserve = () => new Promise<Spending>((resolve, reject) => {
+        answer.yes = () => resolve({ settle });
+        answer.no = () => reject(new Error("Today's model budget is used up"));
+      });
+      const speech = { speaks: () => false, speak: async () => Buffer.alloc(0), listen };
+      new PracticeSound(socket as unknown as WebSocket, { speech, languages: ["en"], reserve, maxSeconds: 360, log: silentLog });
+      const send = (message: object) => socket.emit("message", Buffer.from(JSON.stringify(message)), false);
+      send({ type: "listen", on: true });
+      socket.emit("message", sound, true);
+      return { socket, line, listen, settle, answer, send };
+    }
+
+    it("opens no line, and then passes on what was said meanwhile", async () => {
+      const { listen, line, answer } = waiting();
+      expect(listen).not.toHaveBeenCalled();
+      answer.yes();
+      await waitFor(() => line.heard === sound.length);
+      expect(listen).toHaveBeenCalledTimes(1);
+    });
+
+    it("never opens one when there's no money, and tells the page", async () => {
+      const { listen, socket, answer } = waiting();
+      answer.no();
+      await waitFor(() => socket.sent.length > 0);
+      expect(socket.sent).toEqual([{ type: "deaf", failed: true }]);
+      expect(listen).not.toHaveBeenCalled();
+    });
+
+    it("never opens one for somebody who muted already, and gives the money back", async () => {
+      const { listen, settle, answer, send } = waiting();
+      send({ type: "listen", on: false });
+      answer.yes();
+      await waitFor(() => settle.mock.calls.length > 0);
+      expect(listen).not.toHaveBeenCalled();
+    });
   });
 
   it("ignores sound when nobody asked to be heard", async () => {

@@ -37,6 +37,15 @@ export interface SoundDeps {
   log: Log;
 }
 
+interface Ears {
+  /** Null until the money for the line is set aside. */
+  listener: Listener | null;
+  /** Sound that came before the line was open. */
+  waiting: Buffer[];
+  spending: Promise<Spending>;
+  bytes: number;
+}
+
 /**
  * Gives one practice call a voice and ears.
  *
@@ -52,7 +61,7 @@ export class PracticeSound {
   private wantsVoice = true;
   private restsUntil = 0;
   private hasEnded = false;
-  private ears: { listener: Listener; spending: Promise<Spending>; bytes: number } | null = null;
+  private ears: Ears | null = null;
 
   constructor(private readonly socket: WebSocket, private readonly deps: SoundDeps) {
     socket.on("message", (data, isBinary) => {
@@ -114,8 +123,23 @@ export class PracticeSound {
   private startListening(): void {
     if (this.ears || this.hasEnded) return;
     if (!this.listens.take("listens")) return this.sendEvent({ type: "deaf", failed: true });
-    const { speech, languages, reserve, maxSeconds, log } = this.deps;
-    const spending = reserve(costOfListening(maxSeconds));
+    const { reserve, maxSeconds, log } = this.deps;
+    const ears: Ears = { listener: null, waiting: [], spending: reserve(costOfListening(maxSeconds)), bytes: 0 };
+    this.ears = ears;
+    ears.spending
+      .then(() => this.openLine(ears))
+      .catch((error: unknown) => {
+        log.warn({ problem: describeError(error) }, "Listening couldn't start");
+        if (this.ears !== ears) return;
+        this.stopListening();
+        this.sendEvent({ type: "deaf", failed: true });
+      });
+  }
+
+  private openLine(ears: Ears): void {
+    // They may have muted, or hung up, while the money was being set aside.
+    if (this.ears !== ears) return;
+    const { speech, languages, log } = this.deps;
     const listener = speech.listen(languages, {
       onHeard: ({ text, isFinal, lang }) => this.sendEvent({ type: "heard", text, final: isFinal, lang }),
       onClosed: (problem) => {
@@ -126,19 +150,15 @@ export class PracticeSound {
         this.sendEvent({ type: "deaf", failed: problem !== null });
       },
     });
-    const ears = { listener, spending, bytes: 0 };
-    this.ears = ears;
-    spending.catch((error: unknown) => {
-      log.warn({ problem: describeError(error) }, "There's no budget left to listen");
-      if (this.ears === ears) this.stopListening();
-    });
+    ears.listener = listener;
+    for (const sound of ears.waiting.splice(0)) listener.hear(sound);
   }
 
   private stopListening(): void {
     const { ears } = this;
     if (!ears) return;
     this.ears = null;
-    ears.listener.stop();
+    ears.listener?.stop();
     const spent = costOfListening(ears.bytes / BYTES_PER_SECOND);
     // Without the money there's nothing to give back, and that was already logged.
     ears.spending.then((spending) => spending.settle(spent), () => undefined);
@@ -150,7 +170,8 @@ export class PracticeSound {
     if (!ears) return;
     if (ears.bytes / BYTES_PER_SECOND >= this.deps.maxSeconds) return this.stopListening();
     ears.bytes += sound.length;
-    ears.listener.hear(sound);
+    if (ears.listener) ears.listener.hear(sound);
+    else ears.waiting.push(sound);
   }
 
   private sendEvent(event: PracticeEvent): void {
