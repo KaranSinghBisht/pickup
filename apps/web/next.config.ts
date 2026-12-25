@@ -16,7 +16,11 @@ const config: NextConfig = {
   transpilePackages: ["@pickup/core"],
   turbopack: { root: REPO_ROOT },
   poweredByHeader: false,
-  headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
+  headers: async () => [
+    { source: "/:path*", headers: SECURITY_HEADERS },
+    // The homepage's pictures and recording: many small files that rarely change.
+    { source: "/landing/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+  ],
 };
 
 export default config;
