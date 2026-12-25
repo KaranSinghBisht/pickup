@@ -8,6 +8,8 @@ test -f /etc/pickup/secrets.env
 deploy=$(mktemp -d)
 trap 'rm -rf "$deploy"' EXIT
 cp next/apps/voice/deploy/{limits.env,pickup-voice.service,Caddyfile} "$deploy"/
+# A mistake in Caddy's settings stops here, while the version before is still running.
+VOICE_HOST=localhost caddy validate --adapter caddyfile --config "$deploy"/Caddyfile
 chown -R pickup:pickup next
 sudo -u pickup env HOME=/srv/pickup COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   sh -c 'cd /srv/pickup/next && pnpm install --frozen-lockfile --prod --filter @pickup/voice...'

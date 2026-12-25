@@ -88,3 +88,4 @@ On Fri Dec 25, **Codex** (OpenAI) also reviewed the public code. It wrote none o
 | Main and a helper | Fixed what they found in the rules and the voice server, with tests first |
 | Helper | Checks on every push (GitHub Actions), a linter, a README that leads with the evidence, and corrected documents |
 | Main | The homepage's second version, around a 3D phone. Its body, lights and motion are adapted from VoxSol, the student's own project, where they were written the same day |
+| Reviewer, then Main | Reviewed the new homepage and practice calls: nothing serious, fifteen smaller points, all fixed the same night |

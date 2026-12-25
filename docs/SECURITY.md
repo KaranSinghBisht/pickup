@@ -14,7 +14,7 @@ Separate agents that didn't write the code have attacked it since Tue Dec 22, 20
 - Every model request sets aside its worst-case cost first, against `CAP_MODEL_USD_PER_DAY`.
 - Every call holds time against `CAP_CALL_MINUTES_PER_DAY`: 30 seconds while it connects, then its longest possible length.
   A last goodbye can run a few seconds over. Calls we start stop at two thirds of the day, so customers can still ring in.
-- Limits per visitor, per address and per phone number sit on top.
+- Limits per visitor, per address and per phone number sit on top. One address gets 60 drafts and practice calls a day.
 - Deepgram's voice and listening in practice calls count against `CAP_MODEL_USD_PER_DAY` too. Its key stays on the voice
   server: the page sends its microphone over the practice call's own connection, and only sentences the agent really says
   are spoken. Every request asks Deepgram not to keep the sound or the words (`mip_opt_out`). Its docs say they're then
@@ -63,8 +63,8 @@ Separate agents that didn't write the code have attacked it since Tue Dec 22, 20
   going can take it a little over. A normal call is about 2 KB. When it's full, tries of the
   shared demo go first and customers' phone calls last, each time from whoever takes up the most room. Saved businesses can add about 21 MB more, which slows each save.
 - People who hide their number share two thirds of the day's minutes, because one person could be all of them.
-- Visitors connect to Caddy, which stands in front of the voice server and decides how long a silent connection may stay
-  (`apps/voice/deploy/Caddyfile`). Nothing limits how many one address may open there, so someone opening thousands could
+- Visitors connect to Caddy, which stands in front of the voice server and closes connections that stay silent for 30
+  seconds, or take over 5 to say what they want (`apps/voice/deploy/Caddyfile`). Nothing limits how many one address may open there, so someone opening thousands could
   use up the server's memory and keep calls out. Stopping that is the host's job.
 - Telling a recording from a person is a guess. When unsure, the owner is told so and can have the customer
   called again, within the daily limit for one number.
