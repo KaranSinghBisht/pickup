@@ -49,3 +49,4 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Fri Dec 25 | Claude Code (Opus 5.6) | Fixed the first and most of the rest, with tests |
 | Fri Dec 25 | Claude Code (Opus 5.6) | The film again, more realistic: two sunny Blender kitchens, smartphones showing the real app, new recordings of the new dashboard |
 | Fri Dec 25 | Claude Code (Opus 5.6) | Put Pickup online: the voice server on AWS Lightsail, the website on Vercel. Checked with a real Spanish practice call on the live site |
+| Fri Dec 25 | Claude Code (Opus 5.6) | A new homepage: scrolling flies through a Blender kitchen to the ringing phone, an example call plays out loud while its message fills in, and visitors can try the rules and the three answers. VoxSol's site, also ours, was the reference |
