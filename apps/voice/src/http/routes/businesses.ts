@@ -6,6 +6,7 @@ import { AppError, describeError } from "../../errors.js";
 import { maySeeCall, openBusiness, ownedBusiness } from "../access.js";
 import { countedVisitor, visitorOf } from "../auth.js";
 import type { Services } from "../services.js";
+import { visibleBusiness, visibleCall } from "../visible.js";
 
 const MOST_BUSINESSES = { perOwner: 20, overall: 1_000 };
 type ById = { Params: { id: string } };
@@ -44,7 +45,7 @@ export function addBusinessRoutes(app: FastifyInstance, services: Services): voi
     );
   });
 
-  app.get("/api/businesses", (request) => store.listBusinesses(visitorOf(request).ownerId));
+  app.get("/api/businesses", async (request) => (await store.listBusinesses(visitorOf(request).ownerId)).map(visibleBusiness));
 
   app.post("/api/businesses", async (request): Promise<Business> => {
     const visitor = countedVisitor(request, config);
@@ -54,13 +55,13 @@ export function addBusinessRoutes(app: FastifyInstance, services: Services): voi
     const { ownerId } = visitor;
     const business: Business = { id: randomUUID(), ownerId, profile, phoneNumber: null, createdAt: at, updatedAt: at };
     const result = await store.addBusiness(business, MOST_BUSINESSES);
-    if (result === "added") return business;
+    if (result === "added") return visibleBusiness(business);
     if (result === "owner_full") throw new AppError("too_many", 409, "You've set up as many businesses as we allow for now.");
     request.log.warn({ most: MOST_BUSINESSES.overall }, "No room for another business");
     throw new AppError("store_full", 503, "We can't take on new businesses right now. You can still try the demo line.");
   });
 
-  app.get<ById>("/api/businesses/:id", (request) => openBusiness(store, request.params.id, visitorOf(request).ownerId));
+  app.get<ById>("/api/businesses/:id", async (request) => visibleBusiness(await openBusiness(store, request.params.id, visitorOf(request).ownerId)));
 
   app.put<ById>("/api/businesses/:id", async (request): Promise<Business> => {
     const visitor = countedVisitor(request, config);
@@ -68,12 +69,12 @@ export function addBusinessRoutes(app: FastifyInstance, services: Services): voi
     const updated = { ...business, profile: readProfile(request.body), updatedAt: now().toISOString() };
     visitors.takeSave(visitor);
     await store.saveBusiness(updated);
-    return updated;
+    return visibleBusiness(updated);
   });
 
   app.get<ById>("/api/businesses/:id/calls", async (request) => {
     const { ownerId } = visitorOf(request);
     const business = await openBusiness(store, request.params.id, ownerId);
-    return (await store.listCalls(business.id)).filter((call) => maySeeCall(business, call, ownerId));
+    return (await store.listCalls(business.id)).filter((call) => maySeeCall(business, call, ownerId)).map(visibleCall);
   });
 }

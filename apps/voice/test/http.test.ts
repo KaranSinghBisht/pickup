@@ -196,6 +196,35 @@ describe("a visitor whose address we aren't told", () => {
   });
 });
 
+describe("what a page is told", () => {
+  it("never includes a visitor's id, which is all it takes to be them", async () => {
+    const line = await start();
+    const { id } = (await line.api("POST", "/api/businesses", { profile: profile() })).body;
+    const callId = await savedCall(line, id, OWNER);
+    const answers = await Promise.all([
+      line.api("GET", "/api/businesses"),
+      line.api("GET", `/api/businesses/${id}`),
+      line.api("PUT", `/api/businesses/${id}`, { profile: profile() }),
+      line.api("GET", `/api/businesses/${id}/calls`),
+      line.api("GET", `/api/calls/${callId}`),
+      line.api("POST", `/api/calls/${callId}/decision`, { kind: "decline", when: null }),
+      line.api("POST", "/api/businesses", { profile: profile() }),
+    ]);
+    expect(answers.map(({ status }) => status)).toEqual(Array(7).fill(200));
+    for (const { body } of answers) expect(JSON.stringify(body)).not.toContain(OWNER);
+    // They're blanked in the answer only.
+    expect((await line.store.getBusiness(id))?.ownerId).toBe(OWNER);
+    expect((await line.store.getCall(callId))?.visitorId).toBe(OWNER);
+  });
+
+  it.each(["constructor", "__proto__", "toString"])("says there's no such thing as %s", async (id) => {
+    const { api } = await start();
+    expect((await api("GET", `/api/businesses/${id}`)).status).toBe(404);
+    expect((await api("GET", `/api/calls/${id}`)).status).toBe(404);
+    expect((await api("POST", "/api/practice", { businessId: id })).status).toBe(404);
+  });
+});
+
 describe("hourly limits", () => {
   it("stops one visitor after 30 practice calls, and not the next", async () => {
     const { api } = await start();

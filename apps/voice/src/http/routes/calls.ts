@@ -5,13 +5,17 @@ import { AppError, describeError, phoneNotConnected } from "../../errors.js";
 import { openBusiness, openCall } from "../access.js";
 import { countedVisitor, visitorOf } from "../auth.js";
 import type { Services } from "../services.js";
+import { visibleCall } from "../visible.js";
 
 type ById = { Params: { id: string } };
 
 export function addCallRoutes(app: FastifyInstance, services: Services): void {
   const { config, store, visitors, line, now } = services;
 
-  app.get<ById>("/api/calls/:id", async (request) => (await openCall(store, request.params.id, visitorOf(request).ownerId)).call);
+  app.get<ById>("/api/calls/:id", async (request) => {
+    const { call } = await openCall(store, request.params.id, visitorOf(request).ownerId);
+    return visibleCall(call);
+  });
 
   app.post<ById>("/api/calls/:id/decision", async (request) => {
     const visitor = countedVisitor(request, config);
@@ -19,7 +23,7 @@ export function addCallRoutes(app: FastifyInstance, services: Services): void {
     const { business, call } = await openCall(store, request.params.id, visitor.ownerId);
     if (line && call.channel === "phone") visitors.takePhone(visitor);
     else visitors.takeSave(visitor);
-    return decide({ store, callBack: line?.callBack ?? null, log: request.log, now }, business, call.id, choice);
+    return visibleCall(await decide({ store, callBack: line?.callBack ?? null, log: request.log, now }, business, call.id, choice));
   });
 
   app.post("/api/voice-token", async (request) => {

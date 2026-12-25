@@ -29,7 +29,7 @@ export class MemoryStore implements Store {
   protected async persist(): Promise<void> {}
 
   async getBusiness(id: string) {
-    return copy(this.data.businesses[id]);
+    return copy(own(this.data.businesses, id));
   }
 
   async findBusinessByNumber(number: string) {
@@ -61,7 +61,7 @@ export class MemoryStore implements Store {
   }
 
   async getCall(id: string) {
-    return copy(this.data.calls[id]);
+    return copy(own(this.data.calls, id));
   }
 
   async listUnfinishedCalls() {
@@ -75,13 +75,13 @@ export class MemoryStore implements Store {
   }
 
   async saveCall(call: CallRecord) {
-    if (!this.data.calls[call.id]) makeRoomForCall(this.data, this.most);
+    if (!own(this.data.calls, call.id)) makeRoomForCall(this.data, this.most);
     this.data.calls[call.id] = structuredClone(call);
     await this.persist();
   }
 
   async updateCall(id: string, change: (call: CallRecord) => CallRecord) {
-    const current = this.data.calls[id];
+    const current = own(this.data.calls, id);
     if (!current) return null;
     const next = change(structuredClone(current));
     this.data.calls[id] = structuredClone(next);
@@ -111,6 +111,9 @@ export class MemoryStore implements Store {
     for (const day of days.slice(0, -DAYS_OF_USAGE)) delete this.data.usage[day];
   }
 }
+
+/** Ids come from visitors, and "constructor" is on every object without anybody saving it. */
+const own = <T>(records: Record<string, T>, id: string): T | undefined => (Object.hasOwn(records, id) ? records[id] : undefined);
 
 function copy<T>(value: T | undefined): T | null {
   return value === undefined ? null : structuredClone(value);

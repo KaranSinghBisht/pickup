@@ -59,7 +59,7 @@ it("takes a practice call, writes it up, and phones the customer back", async ()
 
   await waitFor(async () => (await readCall(callId)).status === "ready");
   const record = await readCall(callId);
-  expect(record).toMatchObject({ channel: "practice", visitorId: OWNER, brain: "script", endReason: "caller_hung_up" });
+  expect(record).toMatchObject({ channel: "practice", visitorId: null, brain: "script", endReason: "caller_hung_up" });
   expect(record.lead).toMatchObject({ callerName: "Maria", job: "My kitchen sink is leaking", area: "78704, South Austin" });
 
   await post(`/api/calls/${callId}/decision`, { kind: "accept", when: new Date(Date.now() + 86_400_000).toISOString() });
