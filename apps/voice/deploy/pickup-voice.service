@@ -1,0 +1,26 @@
+[Unit]
+Description=Pickup's voice server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pickup
+WorkingDirectory=/srv/pickup/app/apps/voice
+EnvironmentFile=/etc/pickup/limits.env
+EnvironmentFile=/etc/pickup/secrets.env
+ExecStart=/usr/bin/node --import tsx src/server.ts
+Restart=always
+RestartSec=2
+# Calls in progress are written up before the server stops.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+MemoryMax=700M
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/pickup
+
+[Install]
+WantedBy=multi-user.target

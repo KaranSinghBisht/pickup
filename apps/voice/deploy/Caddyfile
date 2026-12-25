@@ -1,0 +1,13 @@
+# Answers on https and passes everything to the voice server. VOICE_HOST is the server's public name.
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$VOICE_HOST} {
+	reverse_proxy 127.0.0.1:8787 {
+		# The visitor's real address. This replaces anything the visitor sent under that name.
+		header_up X-Real-IP {remote_host}
+	}
+}

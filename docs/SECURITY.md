@@ -6,8 +6,10 @@ low findings, fixed the same night. The re-check found four of them closed, two 
 confirm. A third look, at Deepgram and the callback rules, found one high (a flood of messages froze the voice server),
 three medium and four low. The reviewer re-checked those, and the smaller things it found after them, and confirmed them
 fixed. It then looked at hosting and at every way it could think of for one visitor to keep phone calls out or crash the
-server, and found several, all fixed and re-checked. Its verdict on commit `8dafc06`: nothing medium or worse is open for a
-public demo with "call me" off. Not part of it: a real Twilio call, the Docker image, and how Fly.io and Vercel behave.
+server, and found several, all fixed and re-checked. Its verdict that day: nothing medium or worse is open for a
+public demo with "call me" off. Not part of it: a real Twilio call, and how the hosts behave. On Fri Dec 25 we checked
+the live server ourselves: a faked address is ignored, the port behind the front door is shut, and other websites can't
+use the site's API.
 
 ## How the money is protected
 
