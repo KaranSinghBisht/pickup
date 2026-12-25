@@ -221,6 +221,34 @@ describe("phoning a customer back", () => {
     });
   });
 
+  describe("when the report about an earlier try comes late", () => {
+    const newerTry = async (line: TestApp) => {
+      expect((await decideAgain(line)).body.decision).toMatchObject({ status: "calling" });
+      await over(line, line.phone.placed[0], { CallStatus: "completed", CallDuration: "3" });
+      expect((await line.store.getCall("c1"))?.decision).toMatchObject({ status: "calling", outcome: null });
+    };
+
+    it("leaves the newer try alone after a voicemail", async () => {
+      const line = await start();
+      await decide(line);
+      const { onAnswer } = line.phone.placed[0]!;
+      if (!("webhook" in onAnswer)) throw new Error("Nothing listens for a machine");
+      await webhook(line, pathOf(onAnswer.webhook), { AnsweredBy: "machine_start" });
+      expect((await line.store.getCall("c1"))?.decision).toMatchObject({ status: "failed", outcome: "no_answer" });
+      await newerTry(line);
+    });
+
+    it("leaves the newer try alone after an unclear answer", async () => {
+      const line = await start();
+      await decide(line);
+      const { socket, received } = await relay(line, await answer(line, line.phone.placed[0]));
+      await waitFor(() => received.length >= 2);
+      socket.terminate();
+      await waitFor(async () => (await line.store.getCall("c1"))?.decision?.status === "failed");
+      await newerTry(line);
+    });
+  });
+
   it("dials once when the decision arrives twice at the same moment", async () => {
     const line = await start();
     await askedFor(line);

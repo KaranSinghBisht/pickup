@@ -43,8 +43,14 @@ const MACHINE = /^(?:machine|fax)/;
 interface Placed {
   business: Business;
   ticketId: string;
-  parentId: string | null;
+  attempt: Attempt | null;
   admission: Admission;
+}
+
+/** One try at phoning a customer back. A new try is a new decision, so its time tells them apart. */
+interface Attempt {
+  parentId: string;
+  decidedAt: string;
 }
 
 /** Real calls: answering them, placing them, and letting a browser make one. */
@@ -93,6 +99,7 @@ export class PhoneLine {
       business,
       { channel: "phone", callerNumber: number, visitorId: call.visitorId, parentId: call.id, admission },
       number,
+      { parentId: call.id, decidedAt: call.decision.decidedAt },
     );
   };
 
@@ -112,23 +119,23 @@ export class PhoneLine {
     const call = this.placed.peek(placedId);
     if (!call) return hangupTwiml();
     if (!MACHINE.test(answeredBy)) return this.twimlFor(call.business, call.ticketId);
-    if (call.parentId) await this.markFailed(call.parentId, "no_answer");
+    if (call.attempt) await this.markFailed(call.attempt, "no_answer");
     return hangupTwiml();
   }
 
   /** Twilio says a call we placed is over, answered or not. */
   async ended(placedId: string, seconds: number): Promise<void> {
     const call = await this.release(placedId, seconds);
-    if (call?.parentId) await this.markFailed(call.parentId, "no_answer");
+    if (call?.attempt) await this.markFailed(call.attempt, "no_answer");
   }
 
   /** If Twilio's report never comes, stop saying the customer is being called, so the owner can try again. */
-  private giveUpLater(placedId: string, parentId: string, maxSeconds: number): void {
+  private giveUpLater(placedId: string, attempt: Attempt, maxSeconds: number): void {
     const giveUp = async () => {
-      if (await this.release(placedId, 0)) await this.markFailed(parentId, null);
+      if (await this.release(placedId, 0)) await this.markFailed(attempt, null);
     };
     const onError = (error: unknown) =>
-      this.deps.log.error({ callId: parentId, problem: describeError(error) }, "Giving up on a call back failed");
+      this.deps.log.error({ callId: attempt.parentId, problem: describeError(error) }, "Giving up on a call back failed");
     setTimeout(() => void giveUp().catch(onError), longestWaitMs(maxSeconds)).unref();
   }
 
@@ -141,11 +148,13 @@ export class PhoneLine {
     return call;
   }
 
-  private async markFailed(parentId: string, outcome: CallbackOutcome | null): Promise<void> {
+  private async markFailed({ parentId, decidedAt }: Attempt, outcome: CallbackOutcome | null): Promise<void> {
     await this.deps.store.updateCall(parentId, (call) => {
       const { decision } = call;
       // Once the customer has picked up, the call itself reports how it went.
       if (decision?.status !== "calling" || decision.callbackCallId) return call;
+      // Twilio's report can come after the owner has asked for another try.
+      if (decision.decidedAt !== decidedAt) return call;
       return { ...call, decision: { ...decision, status: "failed", outcome } };
     });
   }
@@ -165,13 +174,13 @@ export class PhoneLine {
     return relayTwiml({ publicUrl: this.deps.publicUrl, ticket, profile: business.profile });
   }
 
-  private async dial(business: Business, details: Omit<Ticket, "businessId">, to: string): Promise<void> {
+  private async dial(business: Business, details: Omit<Ticket, "businessId">, to: string, attempt: Attempt | null = null): Promise<void> {
     const { phone, publicUrl, twilio } = this.deps;
-    const { admission, parentId } = details;
+    const { admission } = details;
     const ticketId = this.tickets.issue({ ...details, businessId: business.id });
-    const placedId = this.placed.issue({ business, ticketId, parentId, admission });
+    const placedId = this.placed.issue({ business, ticketId, attempt, admission });
     // Checking for a machine means a few seconds of silence. A visitor who asked to be rung is there, so they skip it.
-    const onAnswer = parentId
+    const onAnswer = attempt
       ? { webhook: `${publicUrl}/twilio/answered?call=${placedId}` }
       : { twiml: this.twimlFor(business, ticketId) };
     try {
@@ -182,7 +191,7 @@ export class PhoneLine {
         maxSeconds: admission.seconds,
         statusUrl: `${publicUrl}/twilio/status?call=${placedId}`,
       });
-      if (parentId) this.giveUpLater(placedId, parentId, admission.seconds);
+      if (attempt) this.giveUpLater(placedId, attempt, admission.seconds);
     } catch (error) {
       // Twilio may have placed it and answered us too late. Without its ticket, that call hangs up.
       await this.release(placedId, 0);
