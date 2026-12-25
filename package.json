@@ -6,17 +6,19 @@
   "type": "module",
   "packageManager": "pnpm@11.11.0",
   "engines": {
-    "node": ">=22"
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @pickup/voice --filter @pickup/web dev",
     "test": "vitest run",
     "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "oxlint",
     "build": "pnpm --filter @pickup/web build",
     "eval": "pnpm --filter @pickup/voice eval"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "oxlint": "1.99.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

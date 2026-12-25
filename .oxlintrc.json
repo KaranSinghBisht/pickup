@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "vitest"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "no-console": "error",
+    "no-unused-vars": ["error", { "caughtErrors": "none", "varsIgnorePattern": "^_" }],
+    "typescript/no-explicit-any": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    // These three are for the React Compiler, which this app doesn't use.
+    "react/set-state-in-effect": "off",
+    "react/refs": "off",
+    "react/purity": "off",
+    // Copying a list before changing it is deliberate, and "then" is only a word in our page copy.
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-thenable": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/test/**"],
+      "rules": {
+        "typescript/no-explicit-any": "off",
+        "require-yield": "off",
+        "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+        "vitest/expect-expect": "off",
+        "vitest/no-conditional-expect": "off",
+        "vitest/require-mock-type-parameters": "off",
+        "vitest/require-to-throw-message": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["**/.next/**", "**/next-env.d.ts"]
+}
