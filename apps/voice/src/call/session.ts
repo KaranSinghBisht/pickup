@@ -274,6 +274,7 @@ export class CallSession {
     this.timers.clear("ending");
     this.stopTalking();
     this.transcript.cutTo(heard);
+    this.options.callback?.flow.interrupted(this.transcript.saidSinceCaller);
     this.waitForCaller("");
   }
 

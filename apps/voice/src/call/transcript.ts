@@ -38,10 +38,18 @@ export class Transcript {
     return this.turns.filter((turn) => turn.who === "caller").slice(-count).map((turn) => turn.text);
   }
 
+  /** What we've said since the caller last spoke. */
+  get saidSinceCaller(): string {
+    return this.turns.slice(this.lastCallerTurn + 1).map((turn) => turn.text).join(" ");
+  }
+
+  private get lastCallerTurn(): number {
+    return this.turns.findLastIndex((turn) => turn.who === "caller");
+  }
+
   /** Cuts what we said since the caller last spoke down to the words they actually heard. */
   cutTo(heard: string): void {
-    const start = this.turns.findLastIndex((turn) => turn.who === "caller") + 1;
-    const spoken = this.turns.splice(start);
+    const spoken = this.turns.splice(this.lastCallerTurn + 1);
     if (spoken.length > 0) this.turns.push(...heardTurns(spoken, heard.trim()));
   }
 }

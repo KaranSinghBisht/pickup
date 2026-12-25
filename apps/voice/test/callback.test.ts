@@ -86,6 +86,48 @@ describe("phoning the customer back", () => {
   });
 });
 
+describe("a customer who talks over the introduction", () => {
+  const cutIn = async (heard: string, words: string) => {
+    const { line, decision } = await phoneBack("accept");
+    const before = line.spoken().length;
+    await line.session.receive({ type: "interrupt", utteranceUntilInterrupt: heard });
+    await line.say(words);
+    return { line, decision, said: line.spoken().slice(before) };
+  };
+
+  it("hasn't agreed to a plan they never heard", async () => {
+    const { line, decision, said } = await cutIn("Hi, this is Asha's AI", "Yes");
+    expect(said).toContain("Asha can take the job and plans to come on");
+    expect(await decision()).toMatchObject({ status: "calling", outcome: null });
+    await line.say("Yes, that works");
+    await waitFor(async () => (await line.record()).status === "ready");
+    expect(await decision()).toMatchObject({ status: "done", outcome: "agreed", customerReply: "Yes, that works" });
+  });
+
+  it("is asked again when they cut in before the time", async () => {
+    const { decision, said } = await cutIn("Asha can take the job and plans to", "Yes okay");
+    expect(said).toContain("Does that work for you?");
+    expect(await decision()).toMatchObject({ outcome: null });
+  });
+
+  it("counts once they've heard the time, even if they didn't wait for the question", async () => {
+    const plan = callbackOpening({ profile: profile(), lang: "en", decision: "accept", when: IN_TWO_DAYS, job: "door", now: new Date() }).plan;
+    const { line, decision } = await cutIn(plan.replace(/ Does that.*/u, " Does"), "Yes");
+    await waitFor(async () => (await line.record()).status === "ready");
+    expect(await decision()).toMatchObject({ status: "done", outcome: "agreed" });
+  });
+
+  it("is left unclear when they never let it finish", async () => {
+    const { line, decision } = await cutIn("Hi", "Yes");
+    for (let time = 0; time < 2; time += 1) {
+      await line.session.receive({ type: "interrupt", utteranceUntilInterrupt: "Asha can" });
+      await line.say("Yes yes");
+    }
+    await waitFor(async () => (await line.record()).status === "ready");
+    expect(await decision()).toMatchObject({ status: "failed", outcome: "unclear" });
+  });
+});
+
 describe("what the model may say about the visit", () => {
   const visit = (lang: "en" | "es") => spokenTime(IN_TWO_DAYS, lang, profile().timezone, new Date());
   const ask = async (when: string | null, reply: string, lang?: string) => {
