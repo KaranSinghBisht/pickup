@@ -63,9 +63,11 @@ Separate agents that didn't write the code have attacked it since Tue Dec 22, 20
   going can take it a little over. A normal call is about 2 KB. When it's full, tries of the
   shared demo go first and customers' phone calls last, each time from whoever takes up the most room. Saved businesses can add about 21 MB more, which slows each save.
 - People who hide their number share two thirds of the day's minutes, because one person could be all of them.
-- Connections that send nothing are dropped after about 5 seconds. Someone who opens about 200 new ones a second could
-  still keep calls out. Stopping that is the host's job.
+- Visitors connect to Caddy, which stands in front of the voice server and decides how long a silent connection may stay
+  (`apps/voice/deploy/Caddyfile`). Nothing limits how many one address may open there, so someone opening thousands could
+  use up the server's memory and keep calls out. Stopping that is the host's job.
 - Telling a recording from a person is a guess. When unsure, the owner is told so and can have the customer
   called again, within the daily limit for one number.
-- The price and promise rules are word patterns. They blocked every lie in our tests, which we wrote ourselves; new
-  wording can get through.
+- The price, promise and danger rules are word patterns in three languages. They blocked every lie in our tests, which we
+  wrote ourselves; new wording can get through. So can one of the owner's real prices said about the wrong service, when the
+  sentence doesn't name the service plainly.
