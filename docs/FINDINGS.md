@@ -23,7 +23,8 @@ to an Indian mobile.
 ## Wed Dec 23, 2026: real Claude, typed callers
 
 From `pnpm eval --claude`: 15 scripted callers in English, Hindi and Spanish, run from a Mac in India. No phone or sound
-involved, so listening and speaking time come on top.
+involved, so listening and speaking time come on top. "First words" is when Claude starts writing. Nothing is spoken until
+its first sentence is complete and checked, so callers wait a little longer than this.
 
 | Question | Measured |
 |---|---|
@@ -39,7 +40,7 @@ involved, so listening and speaking time come on top.
 
 Our Claude account allows only so many requests at once: 12 short ones together were fine, 64 were mostly refused ("Number
 of concurrent requests"), and the script answered instead. That could happen with many callers at the same moment. The
-limit rises with the account's usage tier. Checks that ask Claude directly run four at a time and count refusals.
+limit rises with the account's usage tier. The scripted callers run five calls at a time, and refusals are counted.
 
 Also checked through the public address: requests without Twilio's signature are refused, signed ones get the right
 answer. Twilio won't let a number call itself (error 21216), so the first real call has to ring a person.
@@ -77,5 +78,6 @@ all of these ourselves.
 
 - How Hindi and Spanish sound, and how well mixed Hindi and English is transcribed.
 - Switching language mid-call.
-- Time from the end of the caller's speech to our first words. Every call record stores this as `replyMs`.
+- Time from the end of the caller's speech to our first words. Every call record stores part of it as `replyMs`: from the
+  caller's words arriving at our server to our first checked sentence leaving it. Listening and speaking time come on top.
 - Model cost per minute.

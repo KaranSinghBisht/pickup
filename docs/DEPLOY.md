@@ -71,9 +71,14 @@ The Twilio number points at one server at a time. This points it at the live one
 VOICE_PUBLIC_URL=https://SERVER pnpm --filter @pickup/voice connect-number
 ```
 
-Then call it once and check that the call shows up on the dashboard.
+Then call it once. A connected number always answers as the shared demo business, and those calls don't show on anyone's
+dashboard yet, so check the server's log for the call. Giving each business its own number comes next.
 
 ## Taking it down
 
-Deleting the Lightsail server deletes its data for good and stops the bill. Release the static IP too: one that isn't
-attached to a server costs money.
+In this order:
+
+1. Take the website down, or remove its four settings in Vercel. A public name such as `<the IP with dashes>.sslip.io` is
+   made from the server's address. Whoever gets that address next could receive the site's token and what visitors type.
+2. Delete the Lightsail server. That deletes its data for good and stops its bill.
+3. Release the static IP. One that isn't attached to a server costs money.

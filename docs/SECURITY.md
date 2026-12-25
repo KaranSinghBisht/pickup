@@ -1,21 +1,19 @@
 # Security notes
 
-Reviewed Tue Dec 22, 2026 by a separate agent, which tried attacks against fakes of Twilio and Claude. No real call or
-model request was part of it. Checked again Wed Dec 23 after the first real Claude conversations: three medium and four
-low findings, fixed the same night. The re-check found four of them closed, two partly, and one that needs real Claude to
-confirm. A third look, at Deepgram and the callback rules, found one high (a flood of messages froze the voice server),
-three medium and four low. The reviewer re-checked those, and the smaller things it found after them, and confirmed them
-fixed. It then looked at hosting and at every way it could think of for one visitor to keep phone calls out or crash the
-server, and found several, all fixed and re-checked. Its verdict that day: nothing medium or worse is open for a
-public demo with "call me" off. Not part of it: a real Twilio call, and how the hosts behave. On Fri Dec 25 we checked
-the live server ourselves: a faked address is ignored, the port behind the front door is shut, and other websites can't
-use the site's API.
+Separate agents that didn't write the code have attacked it since Tue Dec 22, 2026, against fakes of Twilio and Claude.
+`BUILD-LOG.md` lists what they found and what changed. Where it stands:
+
+- **Access:** the last audit (Fri Dec 25) found no way to read, change or listen to another owner's business or calls.
+- **Verdict:** no critical or high security finding is open for the public demo with "call me" off.
+- **The live server**, checked Fri Dec 25: a faked address is ignored, the port behind the front door is shut, and other
+  websites can't use the site's API.
+- **Not tested:** a real Twilio call, heavy load, and how the hosts behave under attack.
 
 ## How the money is protected
 
 - Every model request sets aside its worst-case cost first, against `CAP_MODEL_USD_PER_DAY`.
-- Every call holds its longest possible length against `CAP_CALL_MINUTES_PER_DAY`. Calls we start stop at two thirds of
-  the day, so customers can still ring in.
+- Every call holds time against `CAP_CALL_MINUTES_PER_DAY`: 30 seconds while it connects, then its longest possible length.
+  A last goodbye can run a few seconds over. Calls we start stop at two thirds of the day, so customers can still ring in.
 - Limits per visitor, per address and per phone number sit on top.
 - Deepgram's voice and listening in practice calls count against `CAP_MODEL_USD_PER_DAY` too. Its key stays on the voice
   server: the page sends its microphone over the practice call's own connection, and only sentences the agent really says
@@ -57,11 +55,12 @@ use the site's API.
   know today's date. The customer still hears the correct time.
 - A request that isn't finished in 10 seconds is dropped, and a visitor's connection closes as soon as it's answered.
   Without either, one address could hold enough connections open to keep every phone call out; the reviewer found both
-  before anything was deployed. We tested against Node's own limit on connections, not Fly's.
+  before anything was deployed. We tested against Node's own limit on connections, not the host's.
 - Our website asks on its visitors' behalf, so each visitor gets 240 of those requests a minute and 12 at once. That's
   enough for three windows watching a live call. Five behind one address, such as one office, get an error page. Before
   that, one visitor could load enough pages to crash the voice server; also found before anything was deployed.
-- Saved calls may take 5 MB together, and at most 2,000 are kept. A normal call is about 2 KB. When it's full, tries of the
+- Saved calls may take about 5 MB together, and about 2,000 are kept. Room is checked when a call starts, so calls still
+  going can take it a little over. A normal call is about 2 KB. When it's full, tries of the
   shared demo go first and customers' phone calls last, each time from whoever takes up the most room. Saved businesses can add about 21 MB more, which slows each save.
 - People who hide their number share two thirds of the day's minutes, because one person could be all of them.
 - Connections that send nothing are dropped after about 5 seconds. Someone who opens about 200 new ones a second could
