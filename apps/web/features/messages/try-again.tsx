@@ -4,16 +4,14 @@ import type { Decision } from "@pickup/core";
 import { useState } from "react";
 import { Button } from "@/features/shell/button";
 import { Problem } from "@/features/shell/notice";
-import { DecisionPanel } from "./decision-panel";
+import { DecisionPanel, type DecisionPanelProps } from "./decision-panel";
 import { useDecision } from "./use-decision";
 
 /** For a callback that didn't get an answer: ring the customer once more, or tell them something else. */
-export function TryAgain({ callId, decision, timezone, timePassed }: {
-  callId: string; decision: Decision; timezone: string; timePassed: boolean;
-}) {
-  const { busy, problem, send } = useDecision(callId);
+export function TryAgain({ decision, timePassed, ...panel }: DecisionPanelProps & { decision: Decision; timePassed: boolean }) {
+  const { busy, problem, send } = useDecision(panel.callId);
   const [changing, setChanging] = useState(false);
-  if (changing) return <DecisionPanel callId={callId} timezone={timezone} />;
+  if (changing) return <DecisionPanel {...panel} />;
   return (
     <div className="space-y-3">
       {timePassed && <p className="text-ink-soft">The time you gave has passed, so choose again before we call them.</p>}

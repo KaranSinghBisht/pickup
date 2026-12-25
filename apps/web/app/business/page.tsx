@@ -8,7 +8,7 @@ import { listBusinesses } from "@/lib/voice-server";
 export const metadata: Metadata = { title: "My business" };
 
 export default async function BusinessPage() {
-  const business = (await listBusinesses()).at(-1);
+  const [business] = await listBusinesses();
   if (!business) redirect("/setup");
   return (
     <>

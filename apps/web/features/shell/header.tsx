@@ -13,18 +13,22 @@ export function Wordmark({ className = "" }: { className?: string }) {
   );
 }
 
-export function AppHeader({ current }: { current?: string }) {
+/** The bar on top of every page the owner works in, with the name of the line it's for. */
+export function AppHeader({ current, business }: { current?: string; business?: string }) {
   return (
-    <header className="border-b border-rule bg-white">
-      <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
-        <Wordmark className="text-carbon" />
-        <ul className="flex gap-1 sm:gap-3">
+    <header className="on-carbon bg-carbon text-white">
+      <nav aria-label="Main" className="flex h-15 items-center justify-between gap-4 px-4 sm:px-5">
+        <div className="flex min-w-0 items-baseline gap-4 pt-1">
+          <Wordmark />
+          {business && <span className="truncate text-white/85 max-sm:hidden">{business}</span>}
+        </div>
+        <ul className="flex shrink-0 gap-1">
           {LINKS.map(({ href, label }) => (
             <li key={href}>
               <Link
                 href={href}
                 aria-current={current === href ? "page" : undefined}
-                className="inline-flex min-h-11 items-center rounded-md px-3 font-medium text-ink-soft hover:text-ink aria-[current=page]:bg-desk aria-[current=page]:text-ink"
+                className="level inline-flex min-h-11 items-center rounded-md px-3 font-medium text-white/85 hover:text-white aria-[current=page]:bg-carbon-deep aria-[current=page]:text-white"
               >
                 {label}
               </Link>

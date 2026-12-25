@@ -17,6 +17,8 @@ interface SlipProps {
   sheet?: "pink" | "white";
   /** Write the lines in one after another. */
   animate?: boolean;
+  /** Bigger writing, for when the slip is the page. */
+  isLarge?: boolean;
   className?: string;
   children?: ReactNode;
 }
@@ -48,7 +50,7 @@ function FieldRow({ field, notSaid, line, rule, animate }: { field: SlipField; n
 
 /** A receptionist's message slip: printed labels, with carbon-blue writing. */
 export function Slip({
-  title, lang, fields, message, urgent = false, sheet = "pink", animate = false, className = "", children,
+  title, lang, fields, message, urgent = false, sheet = "pink", animate = false, isLarge = false, className = "", children,
 }: SlipProps) {
   const { paper, strip, rule } = SHEETS[sheet];
   return (
@@ -68,7 +70,7 @@ export function Slip({
           ))}
         </dl>
         <p
-          className={`mt-3 text-[1.0625rem] leading-snug font-medium text-carbon ${animate ? "write-in" : ""}`}
+          className={`mt-3 leading-snug font-medium text-carbon ${isLarge ? "text-lg" : "text-[1.0625rem]"} ${animate ? "write-in" : ""}`}
           style={{ "--line": fields.length } as React.CSSProperties}
         >
           {message}

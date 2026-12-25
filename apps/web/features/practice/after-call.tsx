@@ -39,7 +39,7 @@ function useFinishedCall(callId: string) {
 export function AfterCall({ callId, ownerName }: { callId: string; ownerName: string }) {
   const { call, problem } = useFinishedCall(callId);
   if (problem) return <Problem>{problem}</Problem>;
-  if (!call) return <p role="status" className="text-ink-soft">Writing the message for {ownerName}…</p>;
+  if (!call) return <p role="status" className="text-xl font-medium">Writing the message for {ownerName}…</p>;
   if (!call.summary || !call.lead) return <p>The call ended before there was anything to pass on.</p>;
   const lang = call.summary.lang;
   return (

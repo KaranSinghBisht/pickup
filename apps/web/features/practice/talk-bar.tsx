@@ -1,15 +1,16 @@
 "use client";
 
-import { LANGUAGES, type LanguageCode } from "@pickup/core";
+import type { LanguageCode } from "@pickup/core";
 import { Mic, MicOff, PhoneOff, Send, Square } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button } from "@/features/shell/button";
-import { canListen, listenInBrowser } from "./browser-ears";
-import type { EarHandlers, Listen } from "./ears";
+import { useState, type FormEvent } from "react";
+import type { Listen } from "./ears";
+import { LanguageChoice } from "./language-choice";
+import { useMicrophone } from "./use-microphone";
 
 interface TalkBarProps {
   languages: LanguageCode[];
-  /** Keeps the microphone open like a phone call and works out the language. Null leaves one turn at a time to the browser. */
+  firstLanguage: LanguageCode;
+  /** Keeps the microphone open like a phone call. Null leaves one turn at a time to the browser. */
   openLine: Listen | null;
   onSay(text: string, lang: LanguageCode): void;
   onTalkOver(): void;
@@ -17,41 +18,31 @@ interface TalkBarProps {
   onHangUp(): void;
 }
 
-export function TalkBar({ languages, openLine, onSay, onTalkOver, onPartial, onHangUp }: TalkBarProps) {
-  const [language, setLanguage] = useState<LanguageCode>(languages[0] ?? "en");
+const ROUND = "grid size-12 shrink-0 place-items-center rounded-full transition-colors";
+
+function MicButton({ listening, staysOpen, onToggle }: { listening: boolean; staysOpen: boolean; onToggle(): void }) {
+  const labels = staysOpen ? { on: "Mute the microphone", off: "Turn on the microphone" } : { on: "Stop listening", off: "Speak" };
+  const Icon = staysOpen ? (listening ? Mic : MicOff) : listening ? Square : Mic;
+  return (
+    <button
+      type="button" onClick={onToggle} aria-pressed={listening} aria-label={listening ? labels.on : labels.off}
+      className={`${ROUND} ${listening ? "bg-slip text-carbon" : "bg-white text-carbon hover:bg-slip-pale"}`}
+    >
+      <Icon aria-hidden className="size-5" />
+    </button>
+  );
+}
+
+function placeholder(isOpen: boolean, canSpeak: boolean): string {
+  if (isOpen) return "Just talk, or type here";
+  return canSpeak ? "Speak, or type here" : "Type what a caller would say";
+}
+
+/** The caller's side of the call: their language, their words, the microphone and the red button. */
+export function TalkBar({ languages, firstLanguage, openLine, onSay, onTalkOver, onPartial, onHangUp }: TalkBarProps) {
+  const [language, setLanguage] = useState<LanguageCode>(firstLanguage);
   const [text, setText] = useState("");
-  const [listening, setListening] = useState(false);
-  const [micProblem, setMicProblem] = useState<string | null>(null);
-  const [micSupported, setMicSupported] = useState(false);
-  const cancel = useRef<(() => void) | null>(null);
-
-  function startMic() {
-    setMicProblem(null);
-    setListening(true);
-    const handlers: EarHandlers = {
-      onPartial: (spoken) => { if (openLine) onTalkOver(); onPartial(spoken); },
-      onFinal: (spoken, heardIn) => { onPartial(""); onSay(spoken, languages.find((code) => code === heardIn) ?? language); },
-      onStop: (problem) => { onPartial(""); setListening(false); setMicProblem(problem); },
-    };
-    cancel.current = openLine ? openLine(handlers) : listenInBrowser(language, handlers);
-  }
-
-  function toggleMic() {
-    if (listening) { cancel.current?.(); return; }
-    if (!openLine) onTalkOver();
-    startMic();
-  }
-
-  useEffect(() => {
-    setMicSupported(openLine !== null || canListen());
-    // A phone call listens from the start.
-    if (openLine) startMic();
-    return () => cancel.current?.();
-    // Once per call: this bar only exists while one is live.
-  }, []);
-
-  const micLabels = openLine ? { on: "Mute the microphone", off: "Turn on the microphone" } : { on: "Stop listening", off: "Speak" };
-  const MicIcon = openLine ? (listening ? Mic : MicOff) : listening ? Square : Mic;
+  const mic = useMicrophone({ languages, language, openLine, onSay, onTalkOver, onPartial });
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -61,35 +52,19 @@ export function TalkBar({ languages, openLine, onSay, onTalkOver, onPartial, onH
   }
 
   return (
-    <div className="border-t border-rule bg-white p-4">
-      {micProblem && <p role="alert" className="mb-3 text-sm font-medium text-urgent">{micProblem}</p>}
-      {languages.length > 1 && (
-        <fieldset className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <legend className="float-left mr-3 text-ink-soft">{openLine ? "Typing in" : "You're speaking"}</legend>
-          {languages.map((code) => (
-            <label key={code} lang={code} className="inline-flex min-h-8 items-center gap-1.5 font-medium">
-              <input type="radio" name="speaking" className="accent-carbon" checked={language === code} onChange={() => setLanguage(code)} />
-              {LANGUAGES[code].native}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <form onSubmit={submit} className="flex gap-2">
+    <div className="bg-carbon-deep px-4 pt-3.5 pb-4 sm:px-6">
+      {mic.problem && <p role="alert" className="mb-3 rounded-[3px] bg-slip-pale px-3 py-2 text-sm font-medium text-urgent">{mic.problem}</p>}
+      {languages.length > 1 && <LanguageChoice legend={openLine ? "Typing in" : "You're speaking"} languages={languages} selected={language} onSelect={setLanguage} />}
+      <form onSubmit={submit} className="flex items-center gap-2">
         <input
-          className="field min-w-0 flex-1" value={text} onChange={(event) => setText(event.target.value)}
-          aria-label="Type what the caller says" placeholder={openLine && listening ? "Just talk, or type here" : micSupported ? "Speak, or type here" : "Type what a caller would say"}
+          className="field h-12 min-w-0 flex-1" value={text} onChange={(event) => setText(event.target.value)}
+          aria-label="Type what the caller says" placeholder={placeholder(openLine !== null && mic.listening, mic.supported)}
           maxLength={500} autoComplete="off"
         />
-        {text.trim() ? (
-          <Button type="submit" className="px-3.5" aria-label="Say it"><Send aria-hidden className="size-5" /></Button>
-        ) : (
-          micSupported && (
-            <Button tone={listening ? "answer" : "carbon"} className="px-3.5" onClick={toggleMic} aria-pressed={listening} aria-label={listening ? micLabels.on : micLabels.off}>
-              <MicIcon aria-hidden className="size-5" />
-            </Button>
-          )
-        )}
-        <button type="button" onClick={onHangUp} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-urgent px-4 font-semibold text-white hover:brightness-90">
+        {text.trim()
+          ? <button type="submit" aria-label="Say it" className={`${ROUND} bg-white text-carbon hover:bg-slip-pale`}><Send aria-hidden className="size-5" /></button>
+          : mic.supported && <MicButton listening={mic.listening} staysOpen={openLine !== null} onToggle={mic.toggle} />}
+        <button type="button" onClick={onHangUp} className="level inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-urgent px-5 font-semibold text-white hover:brightness-90 max-sm:w-12 max-sm:justify-center max-sm:px-0">
           <PhoneOff aria-hidden className="size-5" /><span className="max-sm:sr-only">Hang up</span>
         </button>
       </form>

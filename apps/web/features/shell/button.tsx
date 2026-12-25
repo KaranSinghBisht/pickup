@@ -1,15 +1,17 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
-type Tone = "carbon" | "answer" | "quiet" | "paper";
+type Tone = "carbon" | "answer" | "quiet" | "paper" | "outline";
 
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 py-2 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55";
+  "inline-flex min-h-11 items-center justify-center gap-2 level rounded-md px-5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55";
 const TONES: Record<Tone, string> = {
   carbon: "bg-carbon text-white hover:bg-carbon-deep",
   answer: "bg-answer text-white hover:bg-answer-deep",
   quiet: "border-[1.5px] border-rule bg-white text-ink hover:border-ink-soft",
   paper: "bg-white text-carbon hover:bg-slip-pale",
+  /** Quiet, on carbon blue. */
+  outline: "border-[1.5px] border-white/50 text-white hover:border-white",
 };
 
 export function buttonClass(tone: Tone = "carbon", extra = ""): string {

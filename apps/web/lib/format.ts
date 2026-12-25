@@ -15,3 +15,18 @@ export function duration(startedAt: string, endedAt: string | null): string | nu
 export function clock(totalSeconds: number): string {
   return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
 }
+
+export function clockTime(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date(iso));
+}
+
+/** "Saturday, December 26". */
+export function longDay(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: timezone }).format(new Date(iso));
+}
+
+/** The time if it was today there, otherwise the day. */
+export function timeOrDay(iso: string, timezone: string, now = new Date()): string {
+  const day = (date: Date) => new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", timeZone: timezone }).format(date);
+  return day(new Date(iso)) === day(now) ? clockTime(iso, timezone) : day(new Date(iso));
+}

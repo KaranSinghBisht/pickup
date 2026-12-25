@@ -22,6 +22,9 @@ export function leadFields(lead: Lead, callerNumber: string | null, lang: Langua
   ];
 }
 
+/** Stamped on the slip once the customer has said yes. */
+export const AGREED_STAMP: Record<LanguageCode, string> = { en: "Agreed", hi: "तय हुआ", es: "Confirmado" };
+
 export const RULE_LABELS: Record<RuleName, string> = {
   price: "Stopped a price you never gave",
   promise: "Stopped a promise only you can make",
@@ -30,21 +33,21 @@ export const RULE_LABELS: Record<RuleName, string> = {
   time_limit: "Ended at the time limit",
 };
 
-const OUTCOMES: Record<CallbackOutcome, string> = {
-  agreed: "The customer agreed.",
-  cannot_make_it: "The customer can't make it.",
-  acknowledged: "The customer has been told.",
-  no_answer: "The customer didn't pick up.",
-  maybe_recording: "We couldn't tell if a person or a recording answered. Read the callback below.",
-  unclear: "The customer's answer wasn't clear. Read the callback below.",
+export const OUTCOMES: Record<CallbackOutcome, string> = {
+  agreed: "The customer agreed",
+  cannot_make_it: "The customer can't make it",
+  acknowledged: "The customer has been told",
+  no_answer: "The customer didn't pick up",
+  maybe_recording: "A person or a recording answered, we couldn't tell",
+  unclear: "The customer's answer wasn't clear",
 };
 
-const PLANS = { accept: "You took the job", call_back: "You'll call them back", decline: "You turned it down" };
+export const PLANS = { accept: "You took the job", call_back: "You'll call them back", decline: "You turned it down" };
 
 export function decisionLine(call: CallRecord): string | null {
   if (!call.decision) return null;
   const { kind, status, outcome } = call.decision;
-  if (outcome) return `${PLANS[kind]}. ${OUTCOMES[outcome]}`;
+  if (outcome) return `${PLANS[kind]}. ${OUTCOMES[outcome]}.`;
   if (status === "calling") return `${PLANS[kind]}. Calling the customer now.`;
   if (status === "failed") return `${PLANS[kind]}. The callback didn't go through.`;
   return `${PLANS[kind]}. The customer hasn't been told yet.`;
