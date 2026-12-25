@@ -2,6 +2,11 @@
 {
 	servers {
 		protocols h1 h2
+		# Somebody who opens connections and says nothing would otherwise keep each for minutes. Open calls aren't affected.
+		timeouts {
+			read_header 5s
+			idle 30s
+		}
 	}
 }
 

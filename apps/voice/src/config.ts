@@ -25,6 +25,7 @@ const Env = z.object({
   TWILIO_DEMO_NUMBER: optional,
   VOICE_PORT: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(0).max(65535).default(8787)),
   VOICE_PUBLIC_URL: optional,
+  VOICE_LISTEN_HOST: optional,
   WEB_ORIGIN: optional,
   INTERNAL_API_TOKEN: optional,
   CLIENT_IP_HEADER: optional.pipe(z.string().toLowerCase().regex(/^[a-z][a-z0-9-]*$/, "CLIENT_IP_HEADER must be the name of a header").optional()),
@@ -47,6 +48,8 @@ export interface TwilioConfig {
 
 export interface Config {
   port: number;
+  /** The network address to listen on. Without a public address there is nothing outside this machine to answer. */
+  listenHost: string;
   publicUrl: string | null;
   webOrigin: string;
   apiToken: string;
@@ -90,6 +93,7 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
   }
   return {
     port: env.VOICE_PORT,
+    listenHost: env.VOICE_LISTEN_HOST ?? (address ? "0.0.0.0" : "127.0.0.1"),
     publicUrl: address,
     webOrigin: env.WEB_ORIGIN ?? "http://localhost:3000",
     apiToken: env.INTERNAL_API_TOKEN ?? DEV_TOKEN,

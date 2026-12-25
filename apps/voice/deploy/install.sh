@@ -4,12 +4,16 @@ set -euo pipefail
 cd /srv/pickup
 test -f next/apps/voice/src/server.ts
 test -f /etc/pickup/secrets.env
+# Copied before the "pickup" user can touch them: they're installed as root, and a package's install script could change them.
+deploy=$(mktemp -d)
+trap 'rm -rf "$deploy"' EXIT
+cp next/apps/voice/deploy/{limits.env,pickup-voice.service,Caddyfile} "$deploy"/
 chown -R pickup:pickup next
 sudo -u pickup env HOME=/srv/pickup COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   sh -c 'cd /srv/pickup/next && pnpm install --frozen-lockfile --prod --filter @pickup/voice...'
-install -m 644 next/apps/voice/deploy/limits.env /etc/pickup/limits.env
-install -m 644 next/apps/voice/deploy/pickup-voice.service /etc/systemd/system/pickup-voice.service
-install -m 644 next/apps/voice/deploy/Caddyfile /etc/caddy/Caddyfile
+install -m 644 "$deploy"/limits.env /etc/pickup/limits.env
+install -m 644 "$deploy"/pickup-voice.service /etc/systemd/system/pickup-voice.service
+install -m 644 "$deploy"/Caddyfile /etc/caddy/Caddyfile
 systemctl daemon-reload
 systemctl stop pickup-voice 2>/dev/null || true
 # The version before stays in "previous", so going back is one rename.
