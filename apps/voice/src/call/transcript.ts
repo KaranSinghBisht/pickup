@@ -33,6 +33,11 @@ export class Transcript {
     return this.turns.some((turn) => turn.who === "caller");
   }
 
+  /** The caller's latest words, newest last. */
+  lastFromCaller(count: number): string[] {
+    return this.turns.filter((turn) => turn.who === "caller").slice(-count).map((turn) => turn.text);
+  }
+
   /** Cuts what we said since the caller last spoke down to the words they actually heard. */
   cutTo(heard: string): void {
     const start = this.turns.findLastIndex((turn) => turn.who === "caller") + 1;

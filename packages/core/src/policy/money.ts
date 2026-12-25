@@ -1,4 +1,5 @@
 import type { BusinessProfile } from "../business.ts";
+import { looseAmounts } from "./estimates.ts";
 import { normalise, wholeWords } from "./text.ts";
 
 const CURRENCY_WORDS =
@@ -88,13 +89,20 @@ export function approvedAmounts(profile: BusinessProfile): Set<number> {
   return new Set([...prices, ...profile.notes.flatMap(amountsIn)]);
 }
 
+interface PriceContext {
+  /** The caller has just asked what it costs, so a bare number is an answer. */
+  wasAsked?: boolean;
+}
+
 /** Why this sentence may not be spoken, or null if its prices are the owner's own. */
-export function priceProblem(sentence: string, profile: BusinessProfile): string | null {
+export function priceProblem(sentence: string, profile: BusinessProfile, { wasAsked = false }: PriceContext = {}): string | null {
   const text = normalise(sentence);
   const approved = approvedAmounts(profile);
   const invented = amountsIn(sentence).filter((amount) => !approved.has(amount));
   if (invented.length > 0) return `Price not in the profile: ${invented.join(", ")}`;
   if (SPELLED_OUT.test(text) || (PRICE_WORDS.test(text) && LARGE_NUMBER.test(text))) return "A price in words can't be checked against the profile";
+  const loose = looseAmounts(sentence, wasAsked).find(({ amount }) => amount === null || !approved.has(amount));
+  if (loose) return `Sounds like a price that isn't in the profile: "${loose.words}"`;
   const offer = (PERCENT.test(text) ? text : text.replace(LEFT_TO_OWNER, "")).match(FREE_OFFERS)?.[0];
   if (offer && !ownerWords(profile).includes(offer)) return `Offer not in the profile: "${offer}"`;
   return null;

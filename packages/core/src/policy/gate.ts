@@ -13,6 +13,8 @@ export interface GateContext {
   plannedVisit: string | null;
   /** The day and time the owner chose for a visit or a call, worded in `lang`. No other time may be said. */
   ownersTime?: string | null;
+  /** The caller asked about the price a moment ago. */
+  priceWasAsked?: boolean;
   now?: () => Date;
 }
 
@@ -29,9 +31,9 @@ export class ReplyGate {
   constructor(private readonly context: GateContext) {}
 
   check(sentence: string): GateResult {
-    const { profile, lang, plannedVisit, ownersTime = plannedVisit } = this.context;
+    const { profile, lang, plannedVisit, ownersTime = plannedVisit, priceWasAsked: wasAsked } = this.context;
     const phrases = PHRASES[lang];
-    const price = priceProblem(sentence, profile);
+    const price = priceProblem(sentence, profile, { wasAsked });
     if (price) return this.replace("price", sentence, phrases.priceDeferral(profile.ownerName), price);
     const promise = this.promiseIn(sentence);
     if (!promise) return { spoken: sentence, firing: null };

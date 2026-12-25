@@ -1,4 +1,5 @@
 import {
+  asksPrice,
   detectEmergency,
   emergencyNumber,
   isAbusive,
@@ -49,6 +50,9 @@ export interface SessionOptions {
 
 /** Replies cut off before a word came may still be paid for, and nobody hears them. */
 const MOST_UNHEARD_REPLIES = 20;
+
+/** The answer can come a turn late: "How much?" "What size is it?" "40 gallons." "Then 900." */
+const PRICE_STAYS_ASKED = 2;
 
 type Ending = "completed" | "caller_hung_up" | "abuse" | "time_limit" | "caller_silent" | "connection_error";
 
@@ -243,7 +247,8 @@ export class CallSession {
     const ownersTime = this.ownersTime();
     // Only a job they took means a visit. Otherwise the time is for a phone call.
     const plannedVisit = this.options.callback?.flow.plan.decision === "accept" ? ownersTime : null;
-    const gate = new ReplyGate({ profile, lang: this.lang, plannedVisit, ownersTime, now: this.now });
+    const priceWasAsked = this.transcript.lastFromCaller(PRICE_STAYS_ASKED).some(asksPrice);
+    const gate = new ReplyGate({ profile, lang: this.lang, plannedVisit, ownersTime, priceWasAsked, now: this.now });
     this.speaking = new Utterance({
       wire,
       transcript: this.transcript,
