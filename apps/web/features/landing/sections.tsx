@@ -44,8 +44,7 @@ export function Rules() {
   return (
     <Band title="It can't quote a price you didn't give it" className="bg-desk">
       <p className="-mt-5 mb-8 max-w-2xl text-lg">
-        AI writes the replies. Ordinary code reads each sentence before it's spoken, and swaps out anything only you can
-        say. If a caller smells gas or sees fire, they get a fixed safety message and you get an urgent one.
+        AI writes the replies. Pickup checks each sentence before it's spoken, and swaps out anything only you can say. If a caller smells gas or sees fire, they get a fixed safety message and you get an urgent one.
       </p>
       <ul className="max-w-4xl divide-y divide-rule border-y border-rule">
         {STOPPED.map(({ wrote, heard }) => (
