@@ -11,7 +11,7 @@ export interface Pose {
   /** 0 is a bright studio; 1 is a dark one, for the carbon-blue parts of the page. */
   night: number;
   screen: ScreenView;
-  /** 1 plays the whole story over and over, instead of `screen`. */
+  /** 1 plays the whole story, instead of `screen`. */
   playing: number;
   /** 1 follows the recording on the page: the call is written down as it is heard. */
   following: number;

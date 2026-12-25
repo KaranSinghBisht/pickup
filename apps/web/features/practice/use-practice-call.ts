@@ -1,12 +1,12 @@
 "use client";
 
 import { LANGUAGES, toLanguageCode, type LanguageCode } from "@pickup/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { withReply, type Line } from "./call-lines";
 import type { Received } from "./practice-line";
 import { ServerEars } from "./server-ears";
-import { Speaker } from "./speaker";
 import { useCallLine } from "./use-call-line";
+import { useSpeaker } from "./use-speaker";
 
 interface Options {
   businessId: string;
@@ -16,9 +16,8 @@ interface Options {
 /** One practice call: what's been said, whose turn it is, and the caller's side of the line. */
 export function usePracticeCall({ businessId, callbackFor }: Options) {
   const [lines, setLines] = useState<Line[]>([]);
-  const [speaking, setSpeaking] = useState(false);
   const ears = useRef<ServerEars | null>(null);
-  const speaker = useRef<Speaker | null>(null);
+  const { speaker, speaking, wake, turn } = useSpeaker();
 
   const receive = useCallback((event: Received, sound: Promise<ArrayBuffer | null> | null) => {
     ears.current?.receive(event);
@@ -28,31 +27,27 @@ export function usePracticeCall({ businessId, callbackFor }: Options) {
     const text = event.token.trim();
     setLines((current) => withReply(current, text, lang));
     speaker.current?.say({ text, locale: LANGUAGES[lang].locale, sound });
-  }, []);
+  }, [speaker]);
 
   const { line, phase, callId, problem, open, hangUp: closeLine } = useCallLine({ businessId, callbackFor, onEvent: receive });
   ears.current ??= new ServerEars(() => line.current);
-  useEffect(() => () => speaker.current?.close(), []);
 
   const answer = useCallback((withVoice: boolean) => {
     setLines([]);
-    speaker.current ??= new Speaker(setSpeaking);
-    speaker.current.stop();
-    speaker.current.enabled = withVoice;
-    speaker.current.unlock();
+    wake(withVoice);
     void open(withVoice);
-  }, [open]);
+  }, [open, wake]);
 
   const hangUp = useCallback(() => {
     speaker.current?.stop();
     closeLine();
-  }, [closeLine]);
+  }, [closeLine, speaker]);
 
   /** Cuts the agent off, telling the server how much was heard. */
   const interrupt = useCallback(() => {
     const cut = speaker.current?.interrupt();
     if (cut) line.current?.send({ type: "interrupt", utteranceUntilInterrupt: cut.heard, durationUntilInterruptMs: cut.ms });
-  }, [line]);
+  }, [line, speaker]);
 
   const say = useCallback((text: string, lang: LanguageCode) => {
     interrupt();
@@ -61,11 +56,9 @@ export function usePracticeCall({ businessId, callbackFor }: Options) {
   }, [line, interrupt]);
 
   const setVoice = useCallback((on: boolean) => {
-    if (!speaker.current) return;
-    speaker.current.enabled = on;
-    if (!on) speaker.current.stop();
+    turn(on);
     line.current?.send({ type: "voice", on });
-  }, [line]);
+  }, [line, turn]);
 
   return { phase, lines, callId, speaking, problem, answer, hangUp, say, interrupt, setVoice, listen: ears.current.listen };
 }

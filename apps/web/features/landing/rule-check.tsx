@@ -26,7 +26,8 @@ export function RuleCheck() {
           </li>
         ))}
       </ul>
-      <div aria-live="polite" className="min-h-[25rem] sm:min-h-[20rem]"><div key={picked}>
+      <div aria-live="polite" className="min-h-[28rem] sm:min-h-[23rem]"><div key={picked}>
+        {asked && <p className="mb-5 text-lg"><span className="font-medium">The caller asks:</span> {asked}</p>}
         <p className="font-medium">{asked ? "The AI writes" : "The caller says"}</p>
         <p className="mt-1 text-statement font-semibold text-ink"><span className={asked ? "strike" : ""}>{line}</span></p>
         <p className="mt-8 font-medium">The caller hears</p>

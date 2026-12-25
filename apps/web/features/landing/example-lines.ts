@@ -25,15 +25,15 @@ export const EXAMPLE_LINES: ExampleLine[] = [
 
 export const EXAMPLE_LENGTH = 39.8;
 
-/** What Pickup knows, and the moment Rosa says it. */
+/** The message Dana reads. Everything in it comes from the lines above. */
 export const EXAMPLE_FIELDS = [
-  { label: "From", value: "Rosa Medina", at: 23.8 },
-  { label: "About", value: "Water dripping under the sink", at: 11 },
-  { label: "Where", value: "East 7th Street", at: 25.3 },
-  { label: "Best time", value: "Today after 4", at: 32.6 },
+  { label: "From", value: "Rosa Medina" },
+  { label: "About", value: "Water dripping under the sink" },
+  { label: "Where", value: "East 7th Street" },
+  { label: "Best time", value: "Today after 4" },
 ];
 
-export const EXAMPLE_MESSAGE = { text: "Water is dripping under her sink. She asked what a visit costs, and was told $95.", at: 38 };
+export const EXAMPLE_MESSAGE = { text: "Water is dripping under her sink. She asked what a visit costs, and was told $95." };
 
 /** The line being said, or the last one said in a pause between two. */
 export function lineAt(seconds: number): number {

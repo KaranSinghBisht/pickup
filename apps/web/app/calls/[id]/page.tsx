@@ -18,7 +18,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
   const [callback, calls] = await Promise.all([callbackId ? getCall(callbackId) : null, listCalls(business.id)]);
   return (
     <>
-      <AppHeader current="/calls" business={business.profile.name} />
+      <AppHeader current="/calls" business={business.profile.name} lineId={business.id} />
       <main>
         <Inbox business={business} calls={calls.filter(({ kind }) => kind === "inbound")} openId={call.id} phoneShows="message">
           <Link href={`/calls?line=${business.id}`} className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1 font-medium text-carbon lg:hidden">

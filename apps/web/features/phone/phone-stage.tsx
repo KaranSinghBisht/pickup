@@ -60,7 +60,7 @@ function keepRunning(page: HTMLElement, canvas: HTMLCanvasElement, signals: Phon
 
 /**
  * The homepage's phone: one 3D phone, drawn over the whole window, that goes down the page with the reader.
- * The parts of the page inside say where it stands. It is decoration: every word it shows is on the page too.
+ * The parts of the page inside say where it stands. It is decoration: what it shows is also on the page, in words.
  */
 export function PhoneStage({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);

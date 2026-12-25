@@ -13,10 +13,10 @@ const ROOM = "mx-auto max-w-[100rem] px-5 lg:px-10";
 /** Words on the left, and the phone beside them on the right, or under them on a narrow page. */
 function WithPhone({ pose, children }: { pose: PoseName; children: ReactNode }) {
   return (
-    <div className={`${ROOM} grid items-center gap-x-16 gap-y-12 py-20 lg:min-h-[min(100svh,64rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,34vw)] lg:py-24`}>
+    <div className={`${ROOM} grid items-center gap-x-16 gap-y-12 py-20 beside:min-h-[min(100svh,64rem)] beside:grid-cols-[minmax(0,1fr)_minmax(0,34vw)] beside:py-24`}>
       <div>{children}</div>
       <div data-phone-cue={pose} data-in={pose}>
-        <PhoneSlot name={pose} still={pose} className="h-[34rem] lg:h-[min(80svh,46rem)]" />
+        <PhoneSlot name={pose} still={pose} className="h-[34rem] beside:h-[min(80svh,46rem)]" />
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ import { Kitchen } from "./kitchen";
 /** The promise, the one box to fill in, and Dana's phone ringing on the floor. */
 export function Opening() {
   return (
-    <section aria-label="Start" className="relative flex flex-col bg-desk [--kitchen:min(150vw,46rem)] sm:[--kitchen:max(62vw,31rem)] lg:min-h-svh">
+    <section aria-label="Start" className="relative flex flex-col bg-desk [--kitchen:min(150vw,46rem)] min-[34rem]:[--kitchen:max(62vw,31rem)] lg:min-h-svh">
       <Kitchen />
       <span data-phone-cue="floor" data-in="floor" className="lg:hidden" />
       <div className="relative grid flex-1 px-5 pt-20 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,21vw)] lg:gap-10 lg:pr-6 lg:pl-10 lg:pt-22 lg:pb-10">
@@ -44,16 +44,16 @@ const STEPS: { pose: PoseName; title: string; text: string }[] = [
 export function Story() {
   return (
     <section id="how" aria-label="How a call goes" className="scroll-mt-16 overflow-clip bg-desk">
-      <div className="mx-auto max-w-[100rem] px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,34vw)] lg:gap-12 lg:px-10">
-        <div data-phone-pinned className="sticky top-16 z-10 h-[50svh] bg-desk pt-5 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-linear-to-b after:from-desk after:to-desk/0 lg:order-2 lg:h-[calc(100svh-4rem)] lg:py-10 lg:after:hidden">
+      <div className="mx-auto max-w-[100rem] px-5 beside:grid beside:grid-cols-[minmax(0,1fr)_minmax(0,34vw)] beside:gap-12 beside:px-10">
+        <div data-phone-pinned className="sticky top-16 z-10 h-[50svh] bg-desk pt-5 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-linear-to-b after:from-desk after:to-desk/0 beside:order-2 beside:h-[calc(100svh-4rem)] beside:py-10 beside:after:hidden">
           <PhoneSlot name="story" still="reads" className="h-full" />
         </div>
-        <ol className="pb-[12svh] lg:pb-0">
+        <ol className="pb-[12svh] beside:pb-0">
           {STEPS.map(({ pose, title, text }) => (
-            <li key={pose} className="flex min-h-[62svh] items-center lg:min-h-[92svh]">
+            <li key={pose} className="flex min-h-[62svh] items-center beside:min-h-[92svh]">
               <div data-phone-cue={pose} data-in="story">
                 <h2 className="wide max-w-[12ch] text-story text-carbon">{title}</h2>
-                <p className="mt-4 max-w-lg text-xl leading-snug lg:mt-6 lg:text-2xl lg:leading-snug">{text}</p>
+                <p className="mt-4 max-w-lg text-xl leading-snug beside:mt-6 beside:text-2xl beside:leading-snug">{text}</p>
               </div>
             </li>
           ))}

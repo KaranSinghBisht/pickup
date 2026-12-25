@@ -9,8 +9,8 @@ import { betweenRests, ease, mixPlaces, type Between, type Place } from "./track
 
 /** Seconds between pictures while only the screen and a slow sway are moving. */
 const RESTING_GAP = 1 / 31;
-/** Above this many seconds a picture, the phone is drawn with fewer pixels. */
-const SLOW_PICTURE = 1 / 38;
+/** Above this many seconds a picture, the phone is drawn with fewer pixels. Phones saving power show 30 a second, which is fine. */
+const SLOW_PICTURE = 1 / 26;
 /** It plays twice, then rests on the last screen: words that never stop changing are hard to read beside. */
 const PLAYS = 2 * LOOP_SECONDS - 0.8;
 /** It rings on the floor first, then rises. In seconds. */
@@ -19,6 +19,9 @@ const RISE = { from: 1.5, to: 3.1 };
 const ONE_COLUMN = 1024;
 /** Before anyone presses play, the phone shows the call up to Rosa's first answer. */
 const UNHEARD = 12.3;
+
+/** The most dots to draw. It covers the whole window, and a 4K one at full sharpness would be too much for a small laptop. */
+const MOST_DOTS = 8e6;
 
 interface Moving {
   /** Seconds since the phone came up. */
@@ -32,6 +35,7 @@ interface Moving {
   drawn: number;
   /** A running average of the seconds between pictures while scrolling. */
   pace: number;
+  /** The sharpest it may be drawn. It drops when pictures come too slowly. */
   sharpness: number;
 }
 
@@ -54,12 +58,17 @@ interface Scene {
 export function direct(root: HTMLElement, canvas: HTMLCanvasElement, stage: Stage, signals: PhoneSignals): () => void {
   const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const moving: Moving = {
-    age: 0, played: 0, isPlaying: true, scroll: window.scrollY, last: performance.now() / 1000, drawn: -1, pace: 1 / 60,
+    // Someone who opens the page part-way down has missed the phone rising off the floor.
+    age: window.scrollY > window.innerHeight / 2 ? RISE.to : 0, played: 0, isPlaying: true, scroll: window.scrollY, last: performance.now() / 1000, drawn: -1, pace: 1 / 60,
     sharpness: Math.min(window.devicePixelRatio, 2),
   };
   const scene: Scene = { root, canvas, stage, hand: watchHand(root, isStill), signals, isStill, moving, layout: layoutOf(root) };
   fit(scene);
-  const sizes = new ResizeObserver(() => fit(scene));
+  const sizes = new ResizeObserver(() => {
+    fit(scene);
+    // A new size empties the canvas, after this frame has been drawn.
+    draw(scene, performance.now() / 1000);
+  });
   sizes.observe(root);
   sizes.observe(canvas);
   let asked = 0;
@@ -79,7 +88,9 @@ export function direct(root: HTMLElement, canvas: HTMLCanvasElement, stage: Stag
 function fit(scene: Scene): void {
   const { root, canvas, stage, moving } = scene;
   scene.layout = layoutOf(root);
-  stage.fit(canvas.clientWidth, canvas.clientHeight, moving.sharpness);
+  const [width, height] = [canvas.clientWidth, canvas.clientHeight];
+  const affordable = Math.max(1, Math.sqrt(MOST_DOTS / Math.max(width * height, 1)));
+  stage.fit(width, height, Math.min(moving.sharpness, affordable));
   moving.drawn = -1;
 }
 

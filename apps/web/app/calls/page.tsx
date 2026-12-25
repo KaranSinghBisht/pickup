@@ -45,7 +45,7 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
   const chosen = openCall(calls, open);
   return (
     <>
-      <AppHeader current="/calls" business={business?.profile.name} />
+      <AppHeader current="/calls" business={business?.profile.name} lineId={business?.id} />
       {business && <LineSwitch lines={lines} chosen={business.id} path="/calls" />}
       <main>
         {!business && (

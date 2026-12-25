@@ -42,14 +42,12 @@ describe("the example call", () => {
     expect(lineAt(EXAMPLE_LENGTH)).toBe(EXAMPLE_LINES.length - 1);
   });
 
-  it("writes nothing on the slip before Rosa has said it", () => {
-    const said = (at: number) => EXAMPLE_LINES.filter((line) => line.who === "rosa" && line.from <= at).map((line) => line.english).join(" ");
-    const at = Object.fromEntries(EXAMPLE_FIELDS.map((field) => [field.label, said(field.at)]));
-    expect(at.From).toContain("Rosa Medina");
-    expect(at.About).toContain("dripping under the sink");
-    expect(at.Where).toContain("East 7th Street");
-    expect(at["Best time"]).toContain("Today after four");
-    expect(EXAMPLE_MESSAGE.at).toBeLessThan(EXAMPLE_LENGTH);
+  it("puts only what Rosa said on the message", () => {
+    const said = EXAMPLE_LINES.filter((line) => line.who === "rosa").map((line) => line.english).join(" ").toLowerCase();
+    const known = said.replace("after four", "after 4");
+    expect(EXAMPLE_FIELDS.map(({ value }) => value.toLowerCase()).filter((value) => !known.includes(value))).toEqual([]);
+    expect(EXAMPLE_LINES.some((line) => line.who === "pickup" && line.text.includes("$95"))).toBe(true);
+    expect(EXAMPLE_MESSAGE.text).toContain("$95");
   });
 
   it("has English under every line that isn't English", () => {

@@ -72,7 +72,8 @@ export function createLiveScreen(face: string, sharpness: number): LiveScreen {
     texture,
     show: (view, seconds, stopped) => {
       const isMoving = MOVING.includes(view.to) || (view.amount < 1 && MOVING.includes(view.from));
-      const heard = Math.min(view.heard, 999).toFixed(2);
+      // Only the call is written down as it's heard. The other screens look the same however far it is.
+      const heard = view.from === "call" || view.to === "call" ? Math.min(view.heard, 999).toFixed(2) : "";
       const next = [view.from, view.to, view.amount.toFixed(3), heard, stopped, isMoving ? Math.floor(seconds * RATE) : 0].join();
       // By the real clock: `seconds` stands still for people who asked for less motion.
       const now = performance.now() / 1000;

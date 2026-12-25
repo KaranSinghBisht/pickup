@@ -14,7 +14,6 @@
   --color-answer: #0c7a45;
   --color-answer-deep: #096338;
   --color-urgent: #c4162f;
-  --color-worktop: #a8672f;
   --font-sans: var(--font-anek), system-ui, sans-serif;
   --text-display: clamp(2.5rem, 5vw, 4.1rem);
   --text-display--line-height: 1;
@@ -108,4 +107,11 @@ li:target > .turn { outline: 3px solid var(--color-carbon); outline-offset: 2px;
   position: absolute;
   inset: -15%;
   background: var(--still, none) center / contain no-repeat;
+}
+
+/* Room for words and the phone side by side: wide windows, and phones held sideways, which are too short to stack them. */
+@custom-variant beside {
+  @media (min-width: 64rem), (min-width: 40rem) and (max-height: 30rem) {
+    @slot;
+  }
 }

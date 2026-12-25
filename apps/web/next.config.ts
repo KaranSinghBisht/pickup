@@ -18,7 +18,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   headers: async () => [
     { source: "/:path*", headers: SECURITY_HEADERS },
-    // The homepage's pictures and recording: many small files that rarely change.
+    // The homepage's pictures and recording: they rarely change.
     { source: "/landing/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
   ],
 };

@@ -3,7 +3,7 @@ const PROBLEMS: Record<string, string> = {
   NotFoundError: "No microphone was found. Type instead.",
   NotReadableError: "Another app is using the microphone. Close it, or type instead.",
 };
-export const MIC_FAILED = "The microphone didn't start. Type instead.";
+const MIC_FAILED = "The microphone didn't start. Type instead.";
 
 /** Why the microphone wouldn't start, in words for the person using it. */
 export const micProblem = (error: unknown): string => (error instanceof DOMException && PROBLEMS[error.name]) || MIC_FAILED;

@@ -44,7 +44,8 @@ export function SetupFlow({ initialDescription, startsNow }: SetupFlowProps) {
 
   async function save(profile: BusinessProfile) {
     const business = await createBusiness(profile);
-    router.push(`/practice/${business.id}?setup=1`);
+    // Going back would write up the same business again, so this page isn't kept in the history.
+    router.replace(`/practice/${business.id}?setup=1`);
   }
 
   return (

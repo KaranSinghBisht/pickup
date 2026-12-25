@@ -14,7 +14,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
   if (!business) redirect("/setup");
   return (
     <>
-      <AppHeader current="/business" />
+      <AppHeader current="/business" lineId={business.id} />
       <LineSwitch lines={lines} chosen={business.id} path="/business" />
       <main className="mx-auto max-w-6xl px-5 py-10">
         <div className="mb-7 flex flex-wrap items-center justify-between gap-3">

@@ -26,7 +26,7 @@ export function settle(value: number, from: number, to: number): number {
 
 export const showing = (scene: SceneName, heard = Infinity): ScreenView => ({ from: scene, to: scene, amount: 0, heard });
 
-/** What the first phone plays, over and over: when each screen comes up. */
+/** What the first phone plays, twice over: when each screen comes up. */
 const LOOP: readonly (readonly [at: number, scene: SceneName])[] = [[0, "ringing"], [3.2, "call"], [8.2, "message"], [12.4, "agreed"]];
 export const LOOP_SECONDS = 16.5;
 const CHANGE = 0.7;

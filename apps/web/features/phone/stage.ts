@@ -47,10 +47,17 @@ export function createStage(canvas: HTMLCanvasElement, face: string): Stage {
   const parts = assemble(canvas, face);
   const { renderer, camera } = parts;
   let size = { width: 1, height: 1 };
+  let isClear = false;
   return {
-    show: (frame) => show(parts, frame, size),
+    show: (frame) => {
+      // An empty picture stays right until the phone comes back into the window.
+      const isSeen = isInside(frame, size.height);
+      if (isSeen || !isClear) show(parts, frame, size, isSeen);
+      isClear = !isSeen;
+    },
     fit: (width, height, sharpness) => {
       size = { width, height };
+      isClear = false;
       renderer.setPixelRatio(sharpness);
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
@@ -80,17 +87,23 @@ function assemble(canvas: HTMLCanvasElement, face: string): Parts {
   return { renderer, scene, camera, studio, rig, shade, screen };
 }
 
-function show({ renderer, scene, camera, studio, rig, shade, screen }: Parts, frame: StageFrame, size: { width: number; height: number }): void {
+const tallOf = ({ pose, place }: StageFrame) => Math.min(place.height, place.width / NARROWEST) * pose.size;
+
+/** Whether any of the phone or its shadow is in the window. */
+function isInside(frame: StageFrame, windowHeight: number): boolean {
+  const tall = tallOf(frame);
+  return frame.place.y + tall > 0 && frame.place.y - tall < windowHeight;
+}
+
+function show({ renderer, scene, camera, studio, rig, shade, screen }: Parts, frame: StageFrame, size: { width: number; height: number }, isSeen: boolean): void {
   const { pose, place, seconds, nudge, stopped } = frame;
-  const tall = Math.min(place.height, place.width / NARROWEST) * pose.size;
-  const isSeen = place.y + tall > 0 && place.y - tall < size.height;
   rig.root.visible = isSeen;
   shade.mesh.visible = isSeen;
   if (isSeen) {
     const perPixel = TALL / size.height;
     screen.show(pose.screen, seconds, stopped);
     rig.pose({ ...pose, turn: pose.turn + nudge[0], tip: pose.tip + nudge[1] });
-    rig.root.scale.setScalar((tall * perPixel) / PHONE.height);
+    rig.root.scale.setScalar((tallOf(frame) * perPixel) / PHONE.height);
     rig.root.position.set((place.x - size.width / 2) * perPixel, (size.height / 2 - place.y) * perPixel, 0);
     shade.follow(rig, pose);
     studio.set(pose.night);

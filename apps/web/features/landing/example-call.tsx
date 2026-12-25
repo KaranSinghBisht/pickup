@@ -95,7 +95,7 @@ function useRecording() {
       onTimeUpdate={(event) => setNow(event.currentTarget.currentTime)}
     />
   );
-  // A recording that failed shows the finished message, as if it had never been started.
+  // A recording that failed looks as if it had never been started.
   return { audio, sound, now: isBroken ? null : now, isPlaying, isBroken, playFrom, pause: () => audio.current?.pause() };
 }
 
