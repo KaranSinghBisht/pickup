@@ -1,55 +1,29 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { CALLBACK_LINES, spokenTime } from "../../voice/src/call/callback-lines";
+import { tidyEnds } from "../../voice/src/text";
+import { ANSWER_LINES } from "../features/landing/answer-lines";
 import { EXAMPLE_FIELDS, EXAMPLE_LENGTH, EXAMPLE_LINES, EXAMPLE_MESSAGE, lineAt } from "../features/landing/example-lines";
-import { focusAt, loadingOrder, nearest, pictureUrl, scrolledThrough, stillAt, stillPlaces, TALL, WIDE } from "../features/landing/kitchen-frames";
 
-const PUBLIC = path.join(import.meta.dirname, "../public");
+const straight = (text: string) => text.replaceAll("’", "'").replaceAll(/[\u00a0\u202f]/g, " ");
 
-describe("the kitchen's pictures", () => {
-  it.each([["wide", WIDE], ["tall", TALL]])("has a file for every place on the %s scroll, and no extra ones", (_, set) => {
-    const missing = set.places.map((__, index) => pictureUrl(set, index)).filter((url) => !existsSync(path.join(PUBLIC, url)));
-    expect(missing).toEqual([]);
-    expect(readdirSync(path.join(PUBLIC, set.folder)).filter((name) => name.endsWith(".webp"))).toHaveLength(set.places.length);
-  });
+describe("what Rosa hears for each answer", () => {
+  const now = new Date("2026-12-25T16:32:00Z");
+  const saturday = "2026-12-26T15:00:00Z";
 
-  it.each([["wide", WIDE], ["tall", TALL]])("runs the %s scroll from 0 to 1, always forwards", (_, set) => {
-    expect(set.places[0]).toBe(0);
-    expect(set.places.at(-1)).toBe(1);
-    expect(set.places.every((place, index) => index === 0 || place > set.places[index - 1]!)).toBe(true);
-  });
-
-  it("loads every picture once, starting with the first and last", () => {
-    const order = loadingOrder(96);
-    expect(order.slice(0, 2)).toEqual([0, 95]);
-    expect([...order].sort((a, b) => a - b)).toEqual(Array.from({ length: 96 }, (_, index) => index));
-  });
-
-  it("shows the closest picture it has", () => {
-    expect(nearest([0, 0.5, 1], 0.7)).toBe(1);
-    expect(nearest([0, 0.5, 1], 0.8)).toBe(2);
-    expect(nearest([0.4], 0)).toBe(0);
-  });
-
-  it("gives people who don't want motion one still for each part of the story", () => {
-    const seen = new Set([0, 1 / 3, 5 / 9, 7 / 9, 1].map(stillAt));
-    expect([...seen]).toEqual(stillPlaces());
-  });
-
-  it("keeps the phone in view as the camera gets close", () => {
-    expect(focusAt(WIDE, 0)).toBe(WIDE.focus[0]);
-    expect(focusAt(WIDE, 0.36)).toBeCloseTo(WIDE.focus[1]);
-    expect(focusAt(WIDE, 1)).toBeCloseTo(WIDE.focus[1]);
+  it.each(["accept", "call_back", "decline"] as const)("matches the product's own words for %s", (kind) => {
+    for (const [lang, shown] of [["es", ANSWER_LINES[kind].spanish], ["en", ANSWER_LINES[kind].english]] as const) {
+      const said = CALLBACK_LINES[lang].plan[kind]("Dana", spokenTime(saturday, lang, "America/Chicago", now));
+      expect(straight(shown)).toBe(straight(tidyEnds(said)));
+    }
   });
 });
 
-describe("how far the page has scrolled", () => {
-  it("goes from 0 at the top to 1 when the section ends", () => {
-    expect(scrolledThrough(0, 5000, 1000)).toBe(0);
-    expect(scrolledThrough(-2000, 5000, 1000)).toBe(0.5);
-    expect(scrolledThrough(-4500, 5000, 1000)).toBe(1);
+describe("the page's pictures", () => {
+  it.each(["kitchen-1920.webp", "kitchen-3840.webp", "kitchen-tall-900.webp", "kitchen-tall-1620.webp", "example-call.mp3"])("has %s", (name) => {
+    expect(existsSync(path.join(import.meta.dirname, "../public/landing", name))).toBe(true);
   });
-  it("stays at 0 when the section fits the screen", () => expect(scrolledThrough(-10, 800, 900)).toBe(0));
 });
 
 describe("the example call", () => {

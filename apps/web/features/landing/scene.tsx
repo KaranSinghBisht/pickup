@@ -1,47 +1,64 @@
 import { DEMO_BUSINESS_ID } from "@pickup/core";
 import { Phone } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { PhoneSlot } from "@/features/phone/phone-slot";
+import type { PoseName } from "@/features/phone/pose";
 import { DescribeForm } from "@/features/setup/describe-form";
 import { Kitchen } from "./kitchen";
 
-function Opening() {
+/** The promise, the one box to fill in, and Dana's phone ringing on the floor. */
+export function Opening() {
   return (
-    <div className="mb-[50svh] flex min-h-svh flex-col justify-between gap-6 px-5 pt-20 pb-6 lg:px-10 lg:pt-22 lg:pb-10">
-      <h1 className="wide text-hero text-carbon">You’re under a sink. <br />Your phone still <br className="tall:hidden" />gets answered.</h1>
-      <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-[0_24px_48px_-20px_rgb(27_26_74/0.5)] sm:p-6">
-        <p className="mb-4 text-lg leading-snug">
-          Pickup is an AI receptionist. It talks to callers in English, Hindi or Spanish, and leaves you a message in your language.
-        </p>
-        <DescribeForm />
-        <Link href={`/practice/${DEMO_BUSINESS_ID}`} className="mt-2 -mb-2 inline-flex min-h-11 items-center gap-2 rounded-md font-semibold text-carbon underline decoration-rule underline-offset-4 hover:decoration-carbon">
-          <Phone aria-hidden className="size-5" /><span>Or call our demo plumber<span className="max-sm:hidden"> in your browser</span></span>
-        </Link>
+    <section aria-label="Start" className="relative flex flex-col bg-desk [--kitchen:min(150vw,46rem)] lg:min-h-svh">
+      <Kitchen />
+      <span data-phone-cue="floor" data-in="floor" className="lg:hidden" />
+      <div className="relative grid flex-1 px-5 pt-20 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,21vw)] lg:gap-10 lg:pr-6 lg:pl-10 lg:pt-22 lg:pb-10">
+        <div className="flex flex-col justify-between gap-6">
+          <h1 className="wide text-hero text-carbon max-lg:h-[calc(var(--kitchen)-6.5rem)]">You’re under a sink. <br />Your phone still <br className="max-sm:hidden" />gets answered.</h1>
+          <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-[0_24px_48px_-20px_rgb(27_26_74/0.5)] sm:p-6">
+            <p className="mb-4 text-lg leading-snug">
+              Pickup is an AI receptionist. It talks to callers in English, Hindi or Spanish, and leaves you a message in your language.
+            </p>
+            <DescribeForm />
+            <Link href={`/practice/${DEMO_BUSINESS_ID}`} className="mt-2 -mb-2 inline-flex min-h-11 items-center gap-2 rounded-md font-semibold text-carbon underline decoration-rule underline-offset-4 hover:decoration-carbon">
+              <Phone aria-hidden className="size-5" /><span>Or call our demo plumber<span className="max-sm:hidden"> in your browser</span></span>
+            </Link>
+          </div>
+        </div>
+        <div data-phone-cue="hero" data-in="hero" className="max-lg:hidden">
+          <PhoneSlot name="hero" still="hero" className="h-full max-h-[52rem]" />
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
-function Moment({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-svh items-center justify-end px-5 lg:px-10 tall:items-end tall:justify-start tall:pb-10">
-      <div className="w-full max-w-md rounded-lg bg-white px-6 py-6 shadow-[0_24px_48px_-20px_rgb(27_26_74/0.5)] sm:px-8 sm:py-7">
-        <h2 className="wide text-title text-carbon">{title}</h2>
-        <p className="mt-3 text-lg leading-snug">{children}</p>
-      </div>
-    </div>
-  );
-}
+const STEPS: { pose: PoseName; title: string; text: string }[] = [
+  { pose: "rings", title: "It rings. Your hands are full.", text: "Rosa has a leak across town, and she’d like someone today." },
+  { pose: "answers", title: "Pickup answers in her language.", text: "It says it’s an AI, asks what’s wrong, and gives only the prices you set." },
+  { pose: "reads", title: "You read it in yours.", text: "Who called, what’s wrong, where it is, and when to come." },
+  { pose: "agrees", title: "You take the job. Pickup calls her back.", text: "She says yes to the time, and you see her answer on the message." },
+];
 
-/** The whole story in one shot: the phone rings, Pickup answers, Dana reads the message, the customer says yes. */
-export function Scene() {
+/** One call, start to end. The phone stays beside the words and shows each part. */
+export function Story() {
   return (
-    <Kitchen>
-      <Opening />
-      <Moment title="It rings. Dana’s hands are full.">Rosa has a leak across town, and she’d like someone today.</Moment>
-      <Moment title="Pickup answers in Rosa’s language.">It says it’s an AI, asks what’s wrong, and gives only the prices Dana set.</Moment>
-      <Moment title="Dana reads it in English.">Who called, what’s wrong, where it is, and when to come.</Moment>
-      <Moment title="Dana takes the job. Pickup calls Rosa back.">She says yes to the time, and Dana sees her answer on the message.</Moment>
-    </Kitchen>
+    <section id="how" aria-label="How a call goes" className="scroll-mt-16 overflow-clip bg-desk">
+      <div className="mx-auto max-w-[100rem] px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,34vw)] lg:gap-12 lg:px-10">
+        <div data-phone-pinned className="sticky top-16 z-10 h-[50svh] bg-desk pt-5 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-linear-to-b after:from-desk after:to-desk/0 lg:order-2 lg:h-[calc(100svh-4rem)] lg:py-10 lg:after:hidden">
+          <PhoneSlot name="story" still="reads" className="h-full" />
+        </div>
+        <ol className="pb-[12svh] lg:pb-0">
+          {STEPS.map(({ pose, title, text }) => (
+            <li key={pose} className="flex min-h-[62svh] items-center lg:min-h-[92svh]">
+              <div data-phone-cue={pose} data-in="story">
+                <h2 className="wide max-w-[12ch] text-story text-carbon">{title}</h2>
+                <p className="mt-4 max-w-lg text-xl leading-snug lg:mt-6 lg:text-2xl lg:leading-snug">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }

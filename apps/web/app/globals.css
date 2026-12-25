@@ -1,8 +1,5 @@
 @import "tailwindcss";
 
-/* Upright screens, which get the upright cut of the kitchen shot. */
-@custom-variant tall (@media (max-aspect-ratio: 4/5));
-
 @theme {
   --color-carbon: #2b2a8f;
   --color-carbon-deep: #1e1d6b;
@@ -21,6 +18,8 @@
   --font-sans: var(--font-anek), system-ui, sans-serif;
   --text-display: clamp(2.5rem, 5vw, 4.1rem);
   --text-display--line-height: 1;
+  --text-story: clamp(2.1rem, 5.2vw, 5.2rem);
+  --text-story--line-height: 0.98;
   --text-hero: clamp(2.3rem, 4.5vw, 5.4rem);
   --text-hero--line-height: 0.98;
   --text-caption: clamp(1.6rem, 2.7vw, 2.35rem);
@@ -101,4 +100,12 @@ li:target > .turn { outline: 3px solid var(--color-carbon); outline-offset: 2px;
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .write-in, .ringing, .speaking > span, .stamp, .strike { animation: none; }
+}
+
+/* Where the 3D phone can't be drawn, each place shows a still picture of it, with room around for its shadow. */
+[data-phone="off"] [data-phone-slot]::before {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  background: var(--still, none) center / contain no-repeat;
 }

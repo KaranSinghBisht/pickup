@@ -1,58 +1,29 @@
-"use client";
+import { PhoneSlot } from "@/features/phone/phone-slot";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { pictureUrl, TALL, WIDE } from "./kitchen-frames";
-import { playKitchen } from "./kitchen-player";
+/** The picture always covers its box, and what is placed on it by percentages stays put on it. */
+const COVER = "absolute top-0 left-1/2 -translate-x-1/2";
 
-const UPRIGHT = "(max-aspect-ratio: 4/5)";
-
-/** Some browsers say when a visitor has asked to save data. */
-function savesData(): boolean {
-  return "connection" in navigator && (navigator.connection as { saveData?: boolean } | undefined)?.saveData === true;
-}
-
-/** A pinned picture of Dana's kitchen. Scrolling past the words on top of it moves the camera to the phone. */
-export function Kitchen({ children }: { children: ReactNode }) {
-  const section = useRef<HTMLElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [isDrawn, setIsDrawn] = useState(false);
-
-  useEffect(() => {
-    const upright = window.matchMedia(UPRIGHT);
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let stop = () => {};
-    function start() {
-      stop();
-      if (!canvas.current || !section.current) return;
-      stop = playKitchen({
-        canvas: canvas.current, section: section.current, set: upright.matches ? TALL : WIDE,
-        stillsOnly: calm.matches || savesData(), onPicture: () => setIsDrawn(true),
-      });
-    }
-    start();
-    upright.addEventListener("change", start);
-    calm.addEventListener("change", start);
-    return () => {
-      stop();
-      upright.removeEventListener("change", start);
-      calm.removeEventListener("change", start);
-    };
-  }, []);
-
+/**
+ * Dana's kitchen, rendered in Blender without the phone. The live 3D one starts in the floor slot, which marks
+ * where a phone leans on the toolbox (film/real/site_still.py prints the place).
+ */
+export function Kitchen() {
   return (
-    <section ref={section} aria-label="How a call goes">
-      <div className="sticky top-0 h-lvh overflow-hidden bg-desk">
-        <picture>
-          <source media={UPRIGHT} srcSet={pictureUrl(TALL, 0)} />
-          <img
-            src={pictureUrl(WIDE, 0)} fetchPriority="high"
-            alt="A sunny kitchen. Dana lies under the sink with both hands on a pipe, while a phone rings against a red toolbox."
-            className="absolute inset-0 size-full object-cover object-[55%_50%] tall:object-center"
-          />
-        </picture>
-        <canvas ref={canvas} aria-hidden className={`absolute inset-0 size-full ${isDrawn ? "" : "invisible"}`} />
+    <div className="absolute inset-x-0 top-0 h-(--kitchen) overflow-hidden bg-desk [container-type:size] lg:h-full">
+      <div className={`${COVER} aspect-video w-[max(100cqw,177.78cqh)] max-lg:hidden`}>
+        <img
+          src="/landing/kitchen-1920.webp" srcSet="/landing/kitchen-1920.webp 1920w, /landing/kitchen-3840.webp 3840w" sizes="max(100vw, 178vh)" fetchPriority="high"
+          alt="A sunny kitchen. Dana lies under the sink with both hands on a pipe, next to a red toolbox." className="size-full"
+        />
+        <div className="absolute top-[84%] left-[56.7%] h-[10.4%] w-[7%]"><PhoneSlot name="floor" className="size-full" /></div>
       </div>
-      <div className="relative -mt-[100lvh]">{children}</div>
-    </section>
+      <div className={`${COVER} aspect-9/16 w-[max(100cqw,46cqh)] lg:hidden`}>
+        <img
+          src="/landing/kitchen-tall-900.webp" srcSet="/landing/kitchen-tall-900.webp 900w, /landing/kitchen-tall-1620.webp 1620w" sizes="max(100vw, 57vh)" fetchPriority="high"
+          alt="A sunny kitchen. Dana lies under the sink with both hands on a pipe, next to a red toolbox." className="size-full"
+        />
+        <div className="absolute top-[71.5%] left-[26%] h-[6%] w-[16%]"><PhoneSlot name="floor" still="floor" className="size-full" /></div>
+      </div>
+    </div>
   );
 }

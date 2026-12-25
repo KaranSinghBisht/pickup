@@ -6,6 +6,7 @@ import { buttonClass } from "@/features/shell/button";
 import { Wordmark } from "@/features/shell/header";
 
 const PARTS = [
+  { href: "#how", label: "How it works" },
   { href: "#call", label: "Hear a call" },
   { href: "#rules", label: "What it won't say" },
   { href: "#answer", label: "Your answer" },
@@ -32,7 +33,7 @@ export function TopBar() {
     <>
       <div ref={top.mark} aria-hidden className="absolute top-0 size-px" />
       <div ref={box.mark} aria-hidden className="absolute top-0 h-[80svh] w-px" />
-      <header className={`inset-x-0 top-0 z-20 text-carbon transition-colors duration-200 ${top.isPast ? "fixed bg-white shadow-[0_1px_0_var(--color-rule)]" : "absolute"}`}>
+      <header className={`inset-x-0 top-0 z-30 text-carbon transition-colors duration-200 ${top.isPast ? "fixed bg-white shadow-[0_1px_0_var(--color-rule)]" : "absolute"}`}>
         <nav aria-label="Main" className="flex h-16 items-center gap-6 px-5 lg:px-10">
           <Wordmark className="pt-1" />
           <ul className="flex gap-1 max-md:hidden">

@@ -1,8 +1,8 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
-import { useRef, useState } from "react";
-import { Slip } from "@/features/messages/slip";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { useTellPhone } from "@/features/phone/signals";
 import { EXAMPLE_FIELDS, EXAMPLE_LENGTH, EXAMPLE_LINES, EXAMPLE_MESSAGE, lineAt } from "./example-lines";
 
 const NAMES = { pickup: "Pickup", rosa: "Rosa" };
@@ -10,7 +10,7 @@ const NAMES = { pickup: "Pickup", rosa: "Rosa" };
 function Caption({ index }: { index: number }) {
   const line = EXAMPLE_LINES[index]!;
   return (
-    <div className="mt-6 min-h-[20.5rem] sm:min-h-[16rem]">
+    <div className="mt-6 min-h-[16rem] group-data-[phone=on]/phone:max-lg:hidden">
       <p className={`font-semibold ${line.who === "rosa" ? "text-slip" : "text-white/80"}`}>{NAMES[line.who]}</p>
       <p lang={line.lang} className={`mt-2 text-caption font-semibold ${line.who === "rosa" ? "text-slip" : "text-white"}`}>{line.text}</p>
       {line.english && <p className="mt-3 max-w-xl text-lg text-white/75">{line.english}</p>}
@@ -96,36 +96,57 @@ function useRecording() {
     />
   );
   // A recording that failed shows the finished message, as if it had never been started.
-  return { sound, now: isBroken ? null : now, isPlaying, isBroken, playFrom, pause: () => audio.current?.pause() };
+  return { audio, sound, now: isBroken ? null : now, isPlaying, isBroken, playFrom, pause: () => audio.current?.pause() };
 }
 
-/** Rosa's call, played out loud, while the message Dana will read fills itself in. */
-export function ExampleCall() {
-  const { sound, now, isPlaying, isBroken, playFrom, pause } = useRecording();
-  const isKnown = (at: number) => now === null || now >= at;
+/** The recording's own clock moves four times a second. The phone writes the call down as it's heard, so it asks every frame. */
+function useWritingPhone(audio: RefObject<HTMLAudioElement | null>, now: number | null, isPlaying: boolean): void {
+  const tellPhone = useTellPhone();
+  useEffect(() => {
+    tellPhone({ heard: now });
+    if (!isPlaying) return;
+    let asked = 0;
+    const follow = () => {
+      if (audio.current) tellPhone({ heard: audio.current.currentTime });
+      asked = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(asked);
+  });
+}
+
+/** The message the phone ends on, for people who can't see it. */
+function MessageInWords() {
   return (
-    <div className="grid items-start gap-x-16 gap-y-10 lg:grid-cols-[1.5fr_1fr]">
-      <div>
-        <div className="flex items-center gap-4">
-          <button
-            type="button" aria-label={isPlaying ? "Pause the call" : "Play the call"} onClick={() => (isPlaying ? pause() : void playFrom())}
-            className="grid size-16 shrink-0 place-items-center rounded-full bg-slip text-carbon transition-colors hover:bg-white"
-          >
-            {isPlaying ? <Pause aria-hidden className="size-7 fill-current" /> : <Play aria-hidden className="size-7 translate-x-0.5 fill-current" />}
-          </button>
-          <Strip now={now ?? 0} onPick={(seconds) => void playFrom(seconds)} />
-        </div>
-        {sound}
-        <Caption index={now === null ? 2 : lineAt(now)} />
-        {isBroken && <p role="alert" className="mt-3">The recording didn’t play. You can read the call below.</p>}
-        <p className="mt-2 text-white/75">From a practice call, shortened. AI voices read both parts.</p>
-        <WholeCall />
+    <div className="sr-only">
+      <h3>The message Dana reads</h3>
+      <dl>{EXAMPLE_FIELDS.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <p>{EXAMPLE_MESSAGE.text}</p>
+    </div>
+  );
+}
+
+/** Rosa's call, played out loud, while the phone beside it writes it down and ends on the message Dana reads. */
+export function ExampleCall() {
+  const { audio, sound, now, isPlaying, isBroken, playFrom, pause } = useRecording();
+  useWritingPhone(audio, now, isPlaying);
+  return (
+    <div>
+      <div className="flex max-w-2xl items-center gap-4">
+        <button
+          type="button" aria-label={isPlaying ? "Pause the call" : "Play the call"} onClick={() => (isPlaying ? pause() : void playFrom())}
+          className="grid size-20 shrink-0 place-items-center rounded-full bg-slip text-carbon transition-colors hover:bg-white"
+        >
+          {isPlaying ? <Pause aria-hidden className="size-8 fill-current" /> : <Play aria-hidden className="size-8 translate-x-0.5 fill-current" />}
+        </button>
+        <Strip now={now ?? 0} onPick={(seconds) => void playFrom(seconds)} />
       </div>
-      <Slip
-        animate isLarge lang="en" title="While you were out" className="min-h-[19.5rem] w-full max-w-md rotate-1 justify-self-center lg:-mt-16 lg:justify-self-end"
-        fields={EXAMPLE_FIELDS.map(({ label, value, at }) => ({ label, value: isKnown(at) ? value : "" }))}
-        message={isKnown(EXAMPLE_MESSAGE.at) ? EXAMPLE_MESSAGE.text : ""}
-      />
+      {sound}
+      <Caption index={now === null ? 2 : lineAt(now)} />
+      {isBroken && <p role="alert" className="mt-3">The recording didn’t play. You can read the call below.</p>}
+      <p className="mt-2 text-white/75">From a practice call, shortened. AI voices read both parts.</p>
+      <WholeCall />
+      <MessageInWords />
     </div>
   );
 }
