@@ -11,7 +11,12 @@ const anek = Anek_Devanagari({
   display: "swap",
 });
 
+const origin = process.env.WEB_ORIGIN;
+
 export const metadata: Metadata = {
+  // Link previews need whole addresses. Without this, Next uses the one Vercel gives it.
+  ...(origin ? { metadataBase: new URL(origin) } : {}),
+  twitter: { card: "summary_large_image" },
   title: { default: "Pickup: an AI receptionist for small businesses", template: "%s | Pickup" },
   description:
     "Describe your business and get a receptionist that answers in your caller's language and leaves you a message in yours.",
