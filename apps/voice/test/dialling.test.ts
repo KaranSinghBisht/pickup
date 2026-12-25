@@ -15,7 +15,7 @@ const SERVICES =
 const COSTLY_PLACES = "340 670 671 684 867".split(" ");
 
 describe("numbers we pay to dial", () => {
-  it.each(["+14155550123", "+12125550123", "+14165550123", "+17875550123", "+19075550123", "+919822012345"])("allows %s", (number) => {
+  it.each(["+14155550123", "+12125550123", "+14165550123", "+17875550123", "+19075550123", "+910000000000"])("allows %s", (number) => {
     expect(dial(number)).not.toThrow();
   });
 
