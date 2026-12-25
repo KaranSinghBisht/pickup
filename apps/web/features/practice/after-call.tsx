@@ -9,6 +9,8 @@ import { fetchCall, messageOf } from "@/lib/client-api";
 
 const POLL_MS = 900;
 const GIVE_UP_AFTER = 45;
+/** A phone changing networks loses a request or two. */
+const MISSES_ALLOWED = 5;
 
 function useFinishedCall(callId: string) {
   const [call, setCall] = useState<CallRecord | null>(null);
@@ -16,21 +18,25 @@ function useFinishedCall(callId: string) {
   useEffect(() => {
     let cancelled = false;
     let tries = 0;
+    let misses = 0;
+    let timer = 0;
     async function poll() {
       try {
         const latest = await fetchCall(callId);
         if (cancelled) return;
+        misses = 0;
         if (latest.status === "ready" || latest.status === "failed") { setCall(latest); return; }
       } catch (error) {
-        if (!cancelled) setProblem(messageOf(error));
-        return;
+        misses += 1;
+        if (cancelled) return;
+        if (misses > MISSES_ALLOWED) { setProblem(messageOf(error)); return; }
       }
       tries += 1;
       if (tries >= GIVE_UP_AFTER) setProblem("The message is taking longer than usual. Check Messages in a minute.");
-      else setTimeout(poll, POLL_MS);
+      else timer = window.setTimeout(() => void poll(), POLL_MS);
     }
     void poll();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [callId]);
   return { call, problem };
 }

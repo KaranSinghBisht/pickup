@@ -22,13 +22,16 @@ export function useMicrophone({ languages, language, openLine, onSay, onTalkOver
   const [problem, setProblem] = useState<string | null>(null);
   const [supported, setSupported] = useState(false);
   const cancel = useRef<(() => void) | null>(null);
+  // The microphone stays open while the caller picks another language, so what it hears needs the newest choice.
+  const chosen = useRef(language);
+  useEffect(() => { chosen.current = language; }, [language]);
 
   function start() {
     setProblem(null);
     setListening(true);
     const handlers: EarHandlers = {
       onPartial: (spoken) => { if (openLine) onTalkOver(); onPartial(spoken); },
-      onFinal: (spoken, heardIn) => { onPartial(""); onSay(spoken, languages.find((code) => code === heardIn) ?? language); },
+      onFinal: (spoken, heardIn) => { onPartial(""); onSay(spoken, languages.find((code) => code === heardIn) ?? chosen.current); },
       onStop: (reason) => { onPartial(""); setListening(false); setProblem(reason); },
     };
     cancel.current = openLine ? openLine(handlers) : listenInBrowser(language, handlers);
@@ -46,6 +49,7 @@ export function useMicrophone({ languages, language, openLine, onSay, onTalkOver
     if (openLine) start();
     return () => cancel.current?.();
     // Once per call: the talk bar only exists while one is live.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return { listening, problem, supported, toggle };

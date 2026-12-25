@@ -1,16 +1,17 @@
 "use client";
 
-import type { BusinessProfile, DraftResponse } from "@pickup/core";
+import type { BusinessProfile } from "@pickup/core";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Problem } from "@/features/shell/notice";
-import { createBusiness, draftProfile, messageOf } from "@/lib/client-api";
+import { createBusiness } from "@/lib/client-api";
 import { clock } from "@/lib/format";
 import { BusinessForm } from "./business-form";
 import { CallPreview } from "./call-preview";
 import { DescribeForm } from "./describe-form";
 import { EXAMPLE_PROFILE } from "./example";
 import { Steps } from "./steps";
+import { useDraft } from "./use-draft";
 
 function Timer({ startedAt }: { startedAt: number }) {
   const [now, setNow] = useState(startedAt);
@@ -31,32 +32,15 @@ function Assumptions({ items }: { items: string[] }) {
   );
 }
 
-export function SetupFlow({ initialDescription }: { initialDescription: string }) {
+interface SetupFlowProps {
+  initialDescription: string;
+  /** Only when the reader pressed the button on our own page. A link from elsewhere fills in the box and waits. */
+  startsNow: boolean;
+}
+
+export function SetupFlow({ initialDescription, startsNow }: SetupFlowProps) {
   const router = useRouter();
-  const [draft, setDraft] = useState<DraftResponse | null>(null);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const started = useRef(false);
-
-  const write = useCallback(async (description: string) => {
-    setProblem(null);
-    setBusy(true);
-    setStartedAt((current) => current ?? Date.now());
-    try {
-      setDraft(await draftProfile(description));
-    } catch (error) {
-      setProblem(messageOf(error));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (started.current || initialDescription.length < 8) return;
-    started.current = true;
-    void write(initialDescription);
-  }, [initialDescription, write]);
+  const { draft, startedAt, busy, problem, write } = useDraft(startsNow ? initialDescription : null);
 
   async function save(profile: BusinessProfile) {
     const business = await createBusiness(profile);

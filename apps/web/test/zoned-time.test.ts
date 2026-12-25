@@ -36,6 +36,16 @@ describe("times in the business's own time zone", () => {
     expect(nextAt(9, AUSTIN, new Date("2027-01-01T04:00:00Z"))).toBe("2027-01-01T09:00");
   });
 
+  it("refuses a time the clocks skip when they go forward", () => {
+    expect(fromWallClock("2026-03-08T02:30", AUSTIN)).toBeNull();
+    expect(fromWallClock("2027-03-28T01:30", "Europe/London")).toBeNull();
+    expect(fromWallClock("2026-03-08T03:00", AUSTIN)?.toISOString()).toBe("2026-03-08T08:00:00.000Z");
+  });
+
+  it("takes a time the clocks repeat as one of the two", () => {
+    expect(["2026-11-01T06:30:00.000Z", "2026-11-01T07:30:00.000Z"]).toContain(fromWallClock("2026-11-01T01:30", AUSTIN)?.toISOString());
+  });
+
   it("refuses what isn't a time", () => {
     expect(fromWallClock("", AUSTIN)).toBeNull();
   });

@@ -4,7 +4,7 @@ import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { RULE_LABELS } from "@/features/messages/labels";
 import { wroteIt } from "@/features/messages/rule-note";
-import type { Line } from "./use-practice-call";
+import type { Line } from "./call-lines";
 
 function RuleLine({ line }: { line: Extract<Line, { kind: "rule" }> }) {
   const { rule, original, reason } = line.firing;

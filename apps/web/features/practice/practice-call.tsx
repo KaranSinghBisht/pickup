@@ -44,7 +44,7 @@ export function PracticeCall({ businessId, businessName, ownerName, languages, c
   const turn = useTurn(call.lines, call.speaking, voiceOn);
   const isCallback = callbackFor !== null;
   const isBefore = call.phase === "ready" || call.phase === "ringing";
-  const answer = () => void call.answer(voiceOn);
+  const answer = () => call.answer(voiceOn);
 
   function toggleVoice() { call.setVoice(!voiceOn); setVoiceOn(!voiceOn); }
 

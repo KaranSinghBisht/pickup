@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button, buttonClass } from "@/features/shell/button";
 import { clock } from "@/lib/format";
 import { AfterCall } from "./after-call";
-import type { Phase } from "./use-practice-call";
+import type { Phase } from "./use-call-line";
 
 const SPEECH_NOTE = "No phone needed. Your browser will ask to use the microphone. Just talk, or type instead. A speech service called Deepgram turns your voice into text, and we ask it not to keep either.";
 const BROWSER_NOTE = "No phone needed. You'll hear your browser's voice here; real calls use a more natural one.";
@@ -86,7 +86,8 @@ export function EndedCall({ callId, callbackFor, ownerName, isOwner, onCallAgain
           </Link>
         )}
         {!isOwner && <Link className={buttonClass("paper")} href="/setup">Set up my own line</Link>}
-        <Button tone="outline" onClick={onCallAgain}>Call again</Button>
+        {/* A callback happens once. Trying again is offered on the message, where the answer can change too. */}
+        {!isCallback && <Button tone="outline" onClick={onCallAgain}>Call again</Button>}
       </div>
     </div>
   );

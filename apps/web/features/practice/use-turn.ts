@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Line } from "./use-practice-call";
+import type { Line } from "./call-lines";
 import type { Turn } from "./voice-wave";
 
 const MS_PER_WORD = 200;

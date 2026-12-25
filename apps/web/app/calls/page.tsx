@@ -7,6 +7,7 @@ import { KeepOpen } from "@/features/messages/keep-open";
 import { AutoRefresh } from "@/features/shell/auto-refresh";
 import { ButtonLink } from "@/features/shell/button";
 import { AppHeader } from "@/features/shell/header";
+import { chosenLine, LineSwitch } from "@/features/shell/line-switch";
 import { getCall, listBusinesses, listCalls } from "@/lib/voice-server";
 
 export const metadata: Metadata = { title: "Messages" };
@@ -31,19 +32,21 @@ async function Messages({ business, calls, chosen }: { business: Business; calls
   return (
     <Inbox business={business} calls={calls} openId={call.id} phoneShows="list">
       <MessageView key={call.id} business={business} call={call} callback={callback} heading="h2" />
-      <KeepOpen callId={call.id} />
+      <KeepOpen callId={call.id} lineId={business.id} />
     </Inbox>
   );
 }
 
-export default async function CallsPage({ searchParams }: { searchParams: Promise<{ open?: string | string[] }> }) {
-  const [business] = await listBusinesses();
+export default async function CallsPage({ searchParams }: { searchParams: Promise<{ open?: string | string[]; line?: string | string[] }> }) {
+  const [lines, { open, line }] = await Promise.all([listBusinesses(), searchParams]);
+  const business = chosenLine(lines, line);
   const everything = business ? await listCalls(business.id) : [];
   const calls = everything.filter((call) => call.kind === "inbound");
-  const chosen = openCall(calls, (await searchParams).open);
+  const chosen = openCall(calls, open);
   return (
     <>
       <AppHeader current="/calls" business={business?.profile.name} />
+      {business && <LineSwitch lines={lines} chosen={business.id} path="/calls" />}
       <main>
         {!business && (
           <Empty title="No line yet" text="Describe your business in a sentence and your receptionist is ready to answer." href="/setup" action="Set up my line" />

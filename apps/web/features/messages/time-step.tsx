@@ -49,6 +49,7 @@ export function TimeStep({ kind, timezone, hours, busy, onConfirm, onBack }: Tim
   const times = openTimes(day, timezone, now);
   const date = fromWallClock(value, timezone);
   const valid = date !== null && date.getTime() > now.getTime();
+  const problem = value && !date ? "The clocks skip that time. Pick another one." : "Pick a time that hasn't passed.";
   return (
     <div className="space-y-4">
       <h3 ref={question} tabIndex={-1} className="wide text-2xl leading-tight outline-none">{words.question}</h3>
@@ -59,7 +60,7 @@ export function TimeStep({ kind, timezone, hours, busy, onConfirm, onBack }: Tim
       <ZoneNote timezone={timezone} />
       <div className="border-t border-rule pt-4">
         <p aria-live="polite" className={`mb-3 font-semibold ${valid ? "" : "text-urgent"}`}>
-          {valid ? `${words.chosen} ${dateTime(date.toISOString(), timezone)}` : "Pick a time that hasn't passed."}
+          {valid ? `${words.chosen} ${dateTime(date.toISOString(), timezone)}` : problem}
         </p>
         <div className="flex gap-2">
           <Button tone="answer" className="flex-1" disabled={!valid || busy} onClick={() => date && onConfirm(date.toISOString())}>{busy ? "Saving…" : "Tell the customer"}</Button>

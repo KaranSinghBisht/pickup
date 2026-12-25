@@ -2,7 +2,7 @@
 
 import { COUNTRIES, type BusinessProfile, type Country } from "@pickup/core";
 import { Field } from "./form-parts";
-import { REGIONS } from "./regions";
+import { REGIONS, zonesFor } from "./regions";
 
 export type Problems = Partial<Record<string, string>>;
 
@@ -35,6 +35,13 @@ export function BasicsEditor({ profile, problems, onChange }: BasicsEditorProps)
         {(props) => (
           <select {...props} className="field" value={profile.country} onChange={(event) => changeCountry(event.target.value as Country)}>
             {COUNTRIES.map((code) => <option key={code} value={code}>{REGIONS[code].label}</option>)}
+          </select>
+        )}
+      </Field>
+      <Field label="Time zone" hint="Visits and callbacks are said in this clock." problem={problems.timezone}>
+        {(props) => (
+          <select {...props} className="field" value={profile.timezone} onChange={(event) => onChange({ timezone: event.target.value })}>
+            {zonesFor(profile.country, profile.timezone).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </select>
         )}
       </Field>

@@ -12,14 +12,15 @@ export function wallClock(date: Date, timezone: string): string {
   return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
 }
 
-/** The moment a wall clock in this time zone reads `value`, or null if it isn't a time. */
+/** The moment a wall clock in this time zone reads `value`. Null if it isn't a time, or if the clocks skip it when they go forward. */
 export function fromWallClock(value: string, timezone: string): Date | null {
   const asUtc = Date.parse(`${value}Z`);
   if (Number.isNaN(asUtc)) return null;
   const offsetAt = (moment: number) => Date.parse(`${wallClock(new Date(moment), timezone)}Z`) - moment;
   // The offset is first read near the target, then again at the target, in case the clocks change between the two.
   const nearby = asUtc - offsetAt(asUtc);
-  return new Date(asUtc - offsetAt(nearby));
+  const moment = new Date(asUtc - offsetAt(nearby));
+  return wallClock(moment, timezone) === value.slice(0, 16) ? moment : null;
 }
 
 /** The next time the clock there reads this hour. */

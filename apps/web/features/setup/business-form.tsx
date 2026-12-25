@@ -72,7 +72,7 @@ function Sections({ profile, problems, change }: Editing) {
   const { services, questions, notes, hours, currency } = profile;
   return (
     <div className="border-t border-rule">
-      <SectionRow title="Your business" value={basicsSummary(profile)} fields={["name", "ownerName", "trade", "area", "country"]} problems={problems}>
+      <SectionRow title="Your business" value={basicsSummary(profile)} fields={["name", "ownerName", "trade", "area", "country", "timezone"]} problems={problems}>
         <BasicsEditor profile={profile} problems={problems} onChange={change} />
       </SectionRow>
       <SectionRow title="Prices" value={servicesSummary(profile)} fields={["services"]} problems={problems}>

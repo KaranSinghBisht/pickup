@@ -21,7 +21,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
       <AppHeader current="/calls" business={business.profile.name} />
       <main>
         <Inbox business={business} calls={calls.filter(({ kind }) => kind === "inbound")} openId={call.id} phoneShows="message">
-          <Link href="/calls" className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1 font-medium text-carbon lg:hidden">
+          <Link href={`/calls?line=${business.id}`} className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1 font-medium text-carbon lg:hidden">
             <ChevronLeft aria-hidden className="size-5" />All messages
           </Link>
           <MessageView business={business} call={call} callback={callback} heading="h1" />

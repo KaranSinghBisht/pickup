@@ -10,7 +10,6 @@ const ALLOWED: [method: string, path: RegExp][] = [
   ["GET", /^calls\/[\w-]{1,64}$/],
   ["POST", /^calls\/[\w-]{1,64}\/decision$/],
   ["POST", /^practice$/],
-  ["POST", /^voice-token$/],
   ["POST", /^call-me$/],
 ];
 const MAX_BODY = 32_000;
