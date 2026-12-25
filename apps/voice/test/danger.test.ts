@@ -1,6 +1,7 @@
 import type { BusinessProfile, CallRecord, EmergencyKind, LanguageCode } from "@pickup/core";
 import { describe, expect, it } from "vitest";
 import type { CallNotes } from "../src/brain/brain.js";
+import { intakePrompt } from "../src/brain/claude/prompt.js";
 import { ScriptBrain } from "../src/brain/script/script-brain.js";
 import { business, FakeModel, profile, startLine, waitFor } from "./helpers.js";
 
@@ -66,6 +67,26 @@ describe("the owner's message after danger", () => {
     const { text } = await messageAfter([SAID.flood, SAID.gas, SAID.gas], "en");
     expect(text).toMatch(NAMED.en.flood);
     expect(text.match(/smell of gas/g)).toHaveLength(1);
+  });
+
+  it("answers a second danger, even in the same words as the first", async () => {
+    const line = await startLine({ brain: new ForgetfulModel([]) });
+    await line.say("I smell gas and now there's a fire");
+    await line.say("The gas smell is worse and there's a fire");
+    await line.session.close();
+    await waitFor(async () => (await line.record()).status === "ready");
+    const { rules, summary } = await line.record();
+    expect(rules.filter(({ rule }) => rule === "emergency").map(({ reason }) => reason)).toEqual([
+      "The caller described danger: gas", "The caller described danger: fire",
+    ]);
+    expect(summary?.text).toMatch(NAMED.en.gas);
+    expect(summary?.text).toMatch(NAMED.en.fire);
+  });
+
+  it("tells the model what to say about danger the rules don't recognise", () => {
+    const country = (code: "US" | "IN") => profile({ country: code });
+    expect(intakePrompt(country("US"), true)).toContain("get to safety and call 911");
+    expect(intakePrompt(country("IN"), true)).toContain("get to safety and call 112");
   });
 
   it("adds nothing when there was none", async () => {

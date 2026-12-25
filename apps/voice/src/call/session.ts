@@ -1,6 +1,6 @@
 import {
   asksPrice,
-  detectEmergency,
+  detectEmergencies,
   emergencyNumber,
   isAbusive,
   openingLines,
@@ -166,8 +166,8 @@ export class CallSession {
   }
 
   private handleDanger(words: string): boolean {
-    const danger = detectEmergency(words);
-    if (!danger || this.dangersHandled.has(danger)) return false;
+    const danger = detectEmergencies(words).find((each) => !this.dangersHandled.has(each));
+    if (!danger) return false;
     this.dangersHandled.add(danger);
     this.call.emergency ??= danger;
     const { profile } = this.options;
