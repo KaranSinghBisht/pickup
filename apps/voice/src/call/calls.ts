@@ -60,7 +60,7 @@ export class Calls {
 
   /** Ends every live call and waits for the write-ups. Used when the server stops. */
   async closeAll(): Promise<void> {
-    await Promise.all([...this.live].map((session) => session.close("connection_error")));
+    await Promise.allSettled([...this.live].map((session) => session.close("connection_error")));
   }
 
   private optionsFor(
@@ -113,17 +113,30 @@ export class Calls {
     flow: CallbackFlow | null,
     admission: Admission | null,
   ): Promise<void> {
-    const { limits, store, log } = this.deps;
+    const { limits, log } = this.deps;
     try {
-      if (admission) await limits.settle(admission, secondsOf(call));
+      if (admission) await limits.settle(admission, secondsOf(call)).catch((error: unknown) => {
+        log.error({ callId: call.id, problem: describeError(error) }, "Counting the call's minutes failed");
+      });
       const lastWords = call.transcript.findLast((turn) => turn.who === "caller")?.text ?? null;
       if (flow) await writeUpCallback(this.deps, business.profile, call, flow.finalResult(lastWords));
       else await writeUpInbound(this.deps, business.profile, call);
     } catch (error) {
       log.error({ callId: call.id, problem: describeError(error) }, "Writing up the call failed");
-      await store.updateCall(call.id, (current) => ({ ...current, status: "failed" }));
+      await this.markFailed(call.id);
     } finally {
       for (const session of this.live) if (session.call.id === call.id) this.live.delete(session);
+    }
+  }
+
+  /** The write-up may have failed because the disk is full, and then this fails too. */
+  private async markFailed(callId: string): Promise<void> {
+    const { store, log } = this.deps;
+    try {
+      // A message that was written but couldn't be saved yet is still a message.
+      await store.updateCall(callId, (current) => (current.status === "ready" ? current : { ...current, status: "failed" }));
+    } catch (error) {
+      log.error({ callId, problem: describeError(error) }, "Marking the call as failed didn't work either");
     }
   }
 }

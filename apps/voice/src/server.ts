@@ -2,8 +2,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { buildApp } from "./app.js";
 import { ClaudeBrain } from "./brain/claude/claude-brain.js";
 import { ScriptBrain } from "./brain/script/script-brain.js";
-import { closeUnfinishedCalls } from "./call/recover.js";
+import { recoverCalls } from "./call/recover.js";
 import { loadConfig } from "./config.js";
+import { describeError } from "./errors.js";
 import { DailyLimits } from "./limits/daily.js";
 import { Deepgram } from "./speech/deepgram.js";
 import { cleanDaily, deleteUntouched } from "./store/cleaning.js";
@@ -22,8 +23,6 @@ async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const store = await FileStore.open(config.dataDir);
   await seedDemo(store, config.twilio?.demoNumber ?? null);
-  const interrupted = await closeUnfinishedCalls(store, config.caps.callSeconds);
-  const deleted = await deleteUntouched(store);
   const limits = new DailyLimits(store, config.caps);
   const backup = new ScriptBrain();
   const brain = config.anthropicApiKey
@@ -33,10 +32,16 @@ async function main(): Promise<void> {
   const speech = config.deepgramApiKey ? new Deepgram(config.deepgramApiKey) : null;
   const app = await buildApp({ config, store, brain, backup, limits, phone, speech, logger });
 
+  const interrupted = await recoverCalls({ store, backup, log: app.log }, config.caps.callSeconds);
+  const deleted = await deleteUntouched(store);
   cleanDaily(store, app.log);
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
-      void app.close().then(() => process.exit(0));
+      const stop = (code: number) => process.exit(code);
+      app.close().then(() => stop(0), (error: unknown) => {
+        app.log.error({ problem: describeError(error) }, "The server didn't stop cleanly");
+        stop(1);
+      });
     });
   }
   // Without a public address there is nothing outside this machine to answer.

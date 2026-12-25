@@ -11,9 +11,9 @@ EnvironmentFile=/etc/pickup/secrets.env
 ExecStart=/usr/bin/node --import tsx src/server.ts
 Restart=always
 RestartSec=2
-# Calls in progress are written up before the server stops.
+# Calls in progress are written up before the server stops. Claude gets a minute for each, and one more try.
 KillSignal=SIGTERM
-TimeoutStopSec=30
+TimeoutStopSec=150
 MemoryMax=700M
 NoNewPrivileges=true
 PrivateTmp=true

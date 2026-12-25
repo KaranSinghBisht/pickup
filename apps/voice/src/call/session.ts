@@ -347,12 +347,25 @@ export class CallSession {
     this.call.endedAt = this.now().toISOString();
     this.call.endReason = reason;
     this.call.status = "summarising";
-    await this.options.save(this.call);
-    await this.options.onEnded(this.call);
+    await this.saveQuietly();
+    try {
+      await this.options.onEnded(this.call);
+    } catch (error) {
+      this.options.log.error({ callId: this.call.id, problem: describeError(error) }, "Finishing the call failed");
+    }
   }
 
   /** Once the call has ended, the write-up owns the record and we must not overwrite it. */
   private async save(): Promise<void> {
-    if (!this.ended) await this.options.save(this.call);
+    if (!this.ended) await this.saveQuietly();
+  }
+
+  /** A full disk is no reason to hang up on somebody, or to stop the server for everybody else. */
+  private async saveQuietly(): Promise<void> {
+    try {
+      await this.options.save(this.call);
+    } catch (error) {
+      this.options.log.error({ callId: this.call.id, problem: describeError(error) }, "Saving the call failed");
+    }
   }
 }

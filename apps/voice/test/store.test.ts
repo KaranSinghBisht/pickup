@@ -2,14 +2,15 @@ import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeUnfinishedCalls } from "../src/call/recover.js";
+import { ScriptBrain } from "../src/brain/script/script-brain.js";
+import { recoverCalls } from "../src/call/recover.js";
 import { newCall } from "../src/call/record.js";
 import { OneTimeTokens } from "../src/limits/one-time.js";
 import { FileStore } from "../src/store/file.js";
 import { MemoryStore } from "../src/store/memory.js";
 import { today } from "../src/store/store.js";
 import { seedDemo } from "../src/store/seed.js";
-import { business } from "./helpers.js";
+import { business, silentLog } from "./helpers.js";
 
 let directory = "";
 beforeEach(async () => {
@@ -17,6 +18,7 @@ beforeEach(async () => {
 });
 afterEach(() => rm(directory, { recursive: true, force: true }));
 
+const recover = (store: MemoryStore, now?: Date) => recoverCalls({ store, backup: new ScriptBrain(), log: silentLog }, 360, now);
 const call = (id: string) => newCall({ id, business: business(), channel: "practice", brain: "script", now: new Date() });
 
 describe("the file store", () => {
@@ -45,7 +47,7 @@ describe("the file store", () => {
     const store = new MemoryStore();
     await store.saveCall(call("cut"));
     await store.saveCall({ ...call("fine"), status: "ready" });
-    expect(await closeUnfinishedCalls(store, 360)).toBe(1);
+    expect(await recover(store)).toBe(1);
     expect(await store.getCall("cut")).toMatchObject({ status: "failed", endReason: "server_restarted" });
     expect(await store.getCall("fine")).toMatchObject({ status: "ready" });
   });
@@ -60,11 +62,11 @@ describe("the file store", () => {
     await store.saveCall({ ...cut("long", 0), startedAt: startedAgo(5_000), channel: "browser" });
     await store.saveCall({ ...cut("practice", 100), channel: "practice" });
     await store.saveCall({ ...cut("counted already", 100), status: "summarising" });
-    await closeUnfinishedCalls(store, 360, now);
+    await recover(store, now);
     const days = [...new Set([today(now), today(new Date(startedAgo(100))), today(new Date(startedAgo(5_000)))])];
     const usage = await Promise.all(days.map((day) => store.usage(day)));
     expect(usage.reduce((total, { callSeconds }) => total + callSeconds, 0)).toBeCloseTo(460, 0);
-    await closeUnfinishedCalls(store, 360, now);
+    await recover(store, now);
     expect((await store.usage(today(new Date(startedAgo(100))))).callSeconds).toBeLessThanOrEqual(460);
   });
 });
