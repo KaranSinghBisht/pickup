@@ -44,3 +44,7 @@ Who built what, and when (IST). All of Pickup was started on Tue Dec 22, 2026.
 | Thu Dec 24 | Claude Code (Opus 5.6), separate reviewer | Found that one of those fixes let real discounts through ("any discount of 20%"), and that the visit rule stopped some ordinary sentences. Both fixed the same morning |
 | Thu Dec 24 | Claude Code (Opus 5.6) | A 2-minute film for SLAY from recordings of the product, with an AI voice (Kokoro) and subtitles. No phone call in it |
 | Fri Dec 25 | Claude Code (Opus 5.6) | A new 2-minute film: Blender animation around recordings of the product, AI voices (Kokoro), and sound effects made in code. The Blender tools were adapted from our own earlier film. Also a fresh run of the 15 test callers, and drafts for GenHacks and ForgeHacks |
+| Fri Dec 25 | Claude Code (Opus 5.6), helper agent | Redesigned the owner's dashboard and the practice-call screen: inbox and message side by side, counts, a strip showing who spoke when, one-tap days and times, a green card when the customer agrees, and a timeline of the job |
+| Fri Dec 25 | Claude Code (Opus 5.6), separate reviewer | Reviewed the new dashboard: answering a message on a wide screen opened another customer's, and thirteen smaller points |
+| Fri Dec 25 | Claude Code (Opus 5.6) | Fixed the first and most of the rest, with tests |
+| Fri Dec 25 | Claude Code (Opus 5.6) | The film again, more realistic: two sunny Blender kitchens, smartphones showing the real app, new recordings of the new dashboard |
