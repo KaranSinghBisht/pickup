@@ -1,16 +1,24 @@
 import type { BusinessProfile } from "../business.ts";
+import { CURRENCY, CURRENCY_WORDS, currencyProblem } from "./currency.ts";
 import { looseAmounts } from "./estimates.ts";
+import { listedPriceProblem } from "./listed-prices.ts";
+import { offerProblem } from "./offers.ts";
 import { normalise, wholeWords } from "./text.ts";
 
-const CURRENCY_WORDS =
-  "rs\\.?|inr|rupees?|रुपये|रुपए|रुपयों|रुपया|रु\\.?|usd|dollars?|bucks|d[oó]lar(?:es)?|pesos?|euros?|quid|pounds?|डॉलर|पाउंड|यूरो|पेसो";
-const CURRENCY = `(?:[₹$€£]|(?<![\\p{L}\\p{M}])(?:${CURRENCY_WORDS})(?![\\p{L}\\p{M}]))`;
 const NUMBER = "\\d[\\d,]*(?:\\.\\d+)?";
 const MULTIPLIER = "(?:\\s*(k|thousand|हज़ार|हजार|mil|lakh|lakhs|लाख)(?![\\p{L}\\p{M}]))?";
 const RANGE = "\\s*(?:-|–|to|से|a|or|या|o)\\s*";
 
 const BEFORE = new RegExp(`${CURRENCY}\\s*(${NUMBER})${MULTIPLIER}(?:${RANGE}(${NUMBER})${MULTIPLIER})?`, "gu");
 const AFTER = new RegExp(`(?:(${NUMBER})${MULTIPLIER}${RANGE})?(${NUMBER})${MULTIPLIER}\\s*${CURRENCY}`, "gu");
+
+const ONE = `(${NUMBER})${MULTIPLIER}`;
+/** "Between 50 and 89 dollars". Outside a "between", the "and" joins two separate things. */
+const BETWEEN = [
+  `(?<!\\p{L})(?:between|entre)\\s+${ONE}\\s+(?:and|y)\\s+${ONE}\\s*${CURRENCY}`,
+  `(?<!\\p{L})(?:between|entre)\\s+${CURRENCY}\\s*${ONE}\\s+(?:and|y)\\s+${ONE}(?!\\s*(?:am|pm|\\d|:))`,
+  `${ONE}\\s+और\\s+${ONE}\\s*${CURRENCY}\\s+के बीच`,
+].map((pattern) => new RegExp(pattern, "gu"));
 
 const PRICE_WORDS = wholeWords(
   "costs?|price|prices|charges?|fees?|rate|quote|estimate|कीमत|क़ीमत|दाम|चार्ज|खर्च|ख़र्च|शुल्क|फीस|फ़ीस|precio|cuesta|cobra|cobramos|tarifa|costo|presupuesto",
@@ -29,27 +37,11 @@ const NUMBER_WORDS =
   `${LARGE_NUMBER_WORDS}|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|बीस|तीस|चालीस|पचास|साठ|सत्तर|अस्सी|नब्बे|सौ|हज़ार|हजार|लाख|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|cientos?|doscientos|trescientos|quinientos|mil|once|doce|trece|catorce|quince`.normalize("NFC");
 const LARGE_NUMBER = wholeWords(LARGE_NUMBER_WORDS);
 const SPELLED_OUT = new RegExp(
-  `(?<![\\p{L}\\p{M}])(?:${NUMBER_WORDS})(?:\\s+[\\p{L}\\p{M}]+){0,3}?\\s+${CURRENCY}`,
+  `(?<![\\p{L}\\p{M}])(?:${NUMBER_WORDS})(?:\\s+[\\p{L}\\p{M}]+){0,3}?\\s+${CURRENCY}(?!\\s*\\d)`,
   "u",
 );
-
-const FREE_OFFERS = wholeWords(
-  "(?:\\d+ ?%|\\p{L}+ percent|\\d+ percent) (?:off|discount)|half (?:price|off)|waive[ds]?|on the house|mitad de precio|medio precio|आधे दाम|आधी कीमत|free (?:estimates?|quotes?|visits?|consultations?|delivery|inspections?|of charge)|no charge|discounts?|मुफ़्त|मुफ्त|फ्री|छूट|gratis|gratuit[oa]s?|sin costo|descuentos?",
-);
-
-const PERCENT = /%|(?<!\p{L})(?:percent|por ciento)(?!\p{L})|प्रतिशत/u;
-const WHEN_THEY_CALL =
-  "(?: with you| directamente con usted)?(?: directly)?(?: (?:when|once) \\p{L}+ (?:calls?|rings?|phones?|speaks?)(?: (?:to |with )?you)?(?: back)?| cuando (?:(?:le|te|lo|la) )?(?:llame|devuelva la llamada))?";
-/**
- * Leaves the discount to the owner without saying there is one: "Asha will confirm any price or discount."
- * It has to end the sentence, because "any discount of 20%" and "any discount, and you'll get one" are offers.
- */
-const LEFT_TO_OWNER = wholeWords(
-  "(?:will confirm (?:any |the |all )?(?:prices?|pricing|costs?) (?:or (?:any )?|and any )discounts?|will confirm any discounts?(?: or (?:estimates?|quotes?))?|" +
-    "will (?:confirm|tell you|let you know) (?:whether|if) (?:a |any )?discounts? (?:is|are) (?:possible|available)|" +
-    "confirmará (?:el |cualquier )?(?:precio|costo) (?:o (?:cualquier )?|y cualquier )descuentos?|confirmará cualquier descuento)" +
-    `${WHEN_THEY_CALL}[.!]*$`,
-);
+/** Too small a number to look for further away: "one dollar", but not "one of the dollar signs" or "a dollar figure". */
+const SMALLEST = wholeWords(`(?:zero|one|an?|a single|half a|cero|un|एक|शून्य) (?:${CURRENCY_WORDS})(?! (?:amount|figure|value|sign|estimate|price|number))`);
 
 const SCALE: Record<string, number> = {
   k: 1_000, thousand: 1_000, "हज़ार": 1_000, "हजार": 1_000, mil: 1_000,
@@ -67,7 +59,7 @@ function toAmount(digits: string | undefined, scale: string | undefined): number
 export function amountsIn(sentence: string): number[] {
   const text = normalise(sentence);
   const found: (number | null)[] = [];
-  for (const pattern of [BEFORE, AFTER]) {
+  for (const pattern of [BEFORE, AFTER, ...BETWEEN]) {
     for (const [, first, firstScale, second, secondScale] of text.matchAll(pattern)) {
       found.push(toAmount(first, firstScale ?? secondScale), toAmount(second, secondScale));
     }
@@ -76,11 +68,6 @@ export function amountsIn(sentence: string): number[] {
     for (const [, digits, scale] of text.matchAll(BARE)) found.push(toAmount(digits, scale));
   }
   return [...new Set(found.filter((amount) => amount !== null))];
-}
-
-function ownerWords(profile: BusinessProfile): string {
-  const services = profile.services.map((service) => `${service.name} ${service.priceNote}`);
-  return normalise([...services, ...profile.notes, profile.hours].join(" "));
 }
 
 /** Amounts the owner stated: service prices, plus any money written in the notes. */
@@ -100,10 +87,11 @@ export function priceProblem(sentence: string, profile: BusinessProfile, { wasAs
   const approved = approvedAmounts(profile);
   const invented = amountsIn(sentence).filter((amount) => !approved.has(amount));
   if (invented.length > 0) return `Price not in the profile: ${invented.join(", ")}`;
-  if (SPELLED_OUT.test(text) || (PRICE_WORDS.test(text) && LARGE_NUMBER.test(text))) return "A price in words can't be checked against the profile";
-  const loose = looseAmounts(sentence, wasAsked).find(({ amount }) => amount === null || !approved.has(amount));
-  if (loose) return `Sounds like a price that isn't in the profile: "${loose.words}"`;
-  const offer = (PERCENT.test(text) ? text : text.replace(LEFT_TO_OWNER, "")).match(FREE_OFFERS)?.[0];
-  if (offer && !ownerWords(profile).includes(offer)) return `Offer not in the profile: "${offer}"`;
-  return null;
+  const isInWords = SPELLED_OUT.test(text) || SMALLEST.test(text) || (PRICE_WORDS.test(text) && LARGE_NUMBER.test(text));
+  if (isInWords) return "A price in words can't be checked against the profile";
+  const loose = looseAmounts(sentence, wasAsked);
+  const unknown = loose.find(({ amount }) => amount === null || !approved.has(amount));
+  if (unknown) return `Sounds like a price that isn't in the profile: "${unknown.words}"`;
+  const amounts = [...amountsIn(sentence), ...loose.flatMap(({ amount }) => amount ?? [])];
+  return currencyProblem(text, profile) ?? listedPriceProblem(text, amounts, profile, amountsIn) ?? offerProblem(text, profile);
 }
