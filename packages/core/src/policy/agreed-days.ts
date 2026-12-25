@@ -7,7 +7,9 @@ import { firstMatch, wholeWords } from "./text.ts";
 
 const MONTH = "january|february|march|april|may|june|july|august|september|october|november|december";
 const DAY = `today|tomorrow|tonight|this (?:morning|afternoon|evening)|next week|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:${MONTH}) \\d+|the \\d+(?:st|nd|rd|th)`;
-const CLOCK = "\\d+(?::\\d+)? ?[ap]\\.?m\\.?|\\d+ o'clock";
+/** An hour said in digits or words. */
+export const HOUR = "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midday|half past)";
+const CLOCK = `\\d+(?::\\d+)? ?[ap]\\.?m\\.?|${HOUR} o'clock`;
 const WHEN = `(?:${DAY}|${CLOCK}|that (?:time|day))(?: (?:morning|afternoon|evening|night))?(?: (?:at|around|by) [\\p{L}\\d:]+(?: [ap]m)?)?`;
 const GOOD = "(?:fine|good|perfect|great|okay|ok|possible)";
 
@@ -19,10 +21,10 @@ const WORD = "[\\p{L}\\p{M}\\d]+";
 
 const AGREED_DAYS = [
   wholeWords(`(?:${WHEN})(?: works| suits| it is|(?:'s| is| would be| should be| will be| sounds) ${GOOD})`),
-  wholeWords(`(?:can|could) (?:come|be there|make it|make|visit|stop by|get there|do it|do)(?: [\\p{L}']+){0,3} (?:${DAY}|(?:at|around|by) \\d+|${CLOCK})`),
-  wholeWords(`(?:is|are|'s|'re) (?:available|free) (?:on )?(?:${DAY}|(?:at|around|by) \\d+|${CLOCK})|works for (?:${DAY})`),
+  wholeWords(`(?:can|could) (?:come|be there|make it|make|visit|stop by|get there|do it|do)(?: [\\p{L}']+){0,3} (?:${DAY}|(?:at|around|by) ${HOUR}|${CLOCK})`),
+  wholeWords(`(?:is|are|'s|'re) (?:available|free) (?:on )?(?:${DAY}|(?:at|around|by) ${HOUR}|${CLOCK})|works for (?:${DAY})`),
   wholeWords(`${CUANDO} (?:funciona|perfecto|sí se puede|es posible|(?:le|me|nos) (?:viene|queda) bien|está (?:bien|perfecto))`),
-  wholeWords(`pueden? (?:ir|venir|pasar|llegar)(?: \\p{L}+){0,3} (?:${DIA}|a las? [\\p{L}\\d:]+)`),
+  wholeWords(`pueden? (?:ir|venir|pasar|llegar|estar)(?: \\p{L}+){0,3} (?:${DIA}|a las? [\\p{L}\\d:]+)`),
   wholeWords(`(?:${DIN})(?: (?:सुबह|दोपहर|शाम|का समय|का दिन))? (?:ठीक (?:है|रहेगा)|चलेगा|हो जाएगा|हो जाएगी)`),
   wholeWords(`(?:${DIN})(?: ${WORD}){0,4} (?:आ|पहुँच|पहुंच) सक(?:ते|ती|ता)`),
 ];

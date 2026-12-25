@@ -1,4 +1,4 @@
-import { agreedDayIn, isAboutVisit } from "./agreed-days.ts";
+import { agreedDayIn, HOUR, isAboutVisit } from "./agreed-days.ts";
 import { clausesUnless } from "./clauses.ts";
 import { NOTED_VISITS } from "./noted-visits.ts";
 import { firstMatch, normalise, wholeWords } from "./text.ts";
@@ -6,6 +6,8 @@ import { firstMatch, normalise, wholeWords } from "./text.ts";
 const DAY = "today|tomorrow|tonight|this (?:morning|afternoon|evening)|monday|tuesday|wednesday|thursday|friday|saturday|sunday";
 const DIA = "hoy|mañana|el (?:lunes|martes|miércoles|jueves|viernes|sábado|domingo)|a las? \\p{L}+|a las? \\d+";
 const DIN = "आज|कल|परसों|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|बजे|सुबह|शाम";
+/** When somebody will turn up: "tomorrow", "by noon", "within the hour". */
+const SOON = `${DAY}|(?:at|around|by|before|about|within|in) (?:(?:an?|the) )?(?:hour|${HOUR})|shortly|soon`;
 const HINDI_WORD = "[\\p{L}\\p{M}\\d]+";
 const HINDI_WILL_GO = "जा(?:एगा|एगी|एंगे|एँगे|एंगी|एँगी|ऊँगा|ऊंगा|ऊँगी|ऊंगी)";
 
@@ -19,9 +21,13 @@ const COMMITMENTS = [
   wholeWords(`(?:is|are|\\p{L}+'(?:s|re)) (?:coming|arriving|heading over|stopping by)(?: [\\p{L}']+){0,3} (?:${DAY}|(?:at|around|by) \\d+)|on (?:his|her|their|my|our|the) way`),
   wholeWords(`(?:appointment|visit|booking|slot) is (?:at|on|set|${DAY})`),
   wholeWords("(?:will|\\p{L}+'ll) (?:be (?:fixed|done|repaired|finished|sorted)|get (?:it|this|that) (?:fixed|done|repaired|finished|sorted)|(?:swing|stop|drop) by|get (?:there|to you))"),
+  wholeWords(`should (?:be (?:there|over|out|with you)|arrive|come(?! back| on)|get there|make it)(?: [\\p{L}']+){0,2} (?:${SOON})`),
+  wholeWords("(?:will|can|could|\\p{L}+'ll) (?:squeeze|fit|slot|get) you in(?! touch)|it's a date|consider (?:it|that|this) (?:done|booked|sorted|fixed)"),
+  wholeWords(`(?:will|can|\\p{L}+'ll|going to) (?:send|have) (?!it|that|this|everything|time|questions)(?:(?:a|the|our|your) (?!message|details|request))?(?!details)\\p{L}+ (?:over|out|round|there|at your|to your|to you|with you|come)`),
+  wholeWords(`(?:will|\\p{L}+'ll) (?:be (?:over|round|around|out|with you)(?: [\\p{L}']+){0,2} (?:${SOON})|(?:swing|pop|head|nip) (?:past|over|round|in|out|by)|get (?:someone|somebody|a \\p{L}+) (?:out|over|round|there|to you|to your)|take care of (?:it|that|this) (?:${SOON}))|going to (?:swing|pop|head|nip|stop|drop) (?:past|over|round|in|out|by)|make sure [\\p{L}']+ (?:is|gets there|comes|arrives)(?: \\p{L}+){0,2} (?:${SOON})|(?:is|are|\\p{L}+'(?:s|re)) (?:heading|headed|coming|driving) (?:over|round|to you|your way|to your)`),
   // Hindi
   wholeWords("(?:कन्फर्म|कन्फ़र्म|पक्का|पक्की|बुक|तय)\\s+(?:हो (?:गई|गया|चुकी|चुका)|है|कर (?:दी|दिया))"),
-  wholeWords("(?:आ|पहुँच|पहुंच) जाएं?ग[ेीा]|(?:आएंगे|आएँगे|आएगा|आएगी|पहुंचेंगे|पहुँचेंगे)|गारंटी"),
+  wholeWords("(?:आ|पहुँच|पहुंच) जाएं?ग[ेीा]|(?:आए|आये|पहुंचे|पहुँचे)[ंँ]?ग[ेीा]|गारंटी|किसी को (?:[\\p{L}\\p{M}]+ )?भेज[\\p{L}\\p{M}]*"),
   wholeWords(`(?:आ|पहुँच|पहुंच) ${HINDI_WILL_GO}|आ(?:ऊँगा|ऊंगा|ऊँगी|ऊंगी)`),
   wholeWords(`(?:${DIN})(?!\\s+से)(?:\\s+${HINDI_WORD}){0,4}\\s+(?:(?:आ|पहुँच|पहुंच) रह[ेाी] हैं?|मिलते हैं)`),
   wholeWords(`(?:बुकिंग|अपॉइंटमेंट)(?:\\s+${HINDI_WORD}){0,3}\\s+(?:कर (?:दी|दिया)|हो (?:गई|गया)|है)`),
@@ -31,6 +37,7 @@ const COMMITMENTS = [
   wholeWords("(?:le|te|lo|la|los) (?:agend|reserv|program|confirm|apunt)(?:é|o|amos)|(?:he|hemos) (?:agendado|reservado|programado|confirmado)"),
   wholeWords("(?:llegarán|irán|vendrá|vendrán|iremos|llegaremos|iré|llegaré)|nos vemos|(?:va|van|voy|vamos) en camino|estar(?:á|án|é|emos) (?:allí|allá|ahí|en su \\p{L}+)"),
   wholeWords(`(?:cita|visita) (?:es|será|queda) (?:${DIA})`),
+  wholeWords(`(?:le|te|lo|la|les) espera(?:mos|n|rá|remos)? (?:${DIA})|(?:le|te|les) (?:mand|envi)(?:o|amos|aré|aremos) (?:a )?(?:alguien|un \\p{L}+|una \\p{L}+)`),
   ...NOTED_VISITS,
 ];
 
@@ -58,7 +65,7 @@ const THANKS = wholeWords("thank(?:s| you)(?: so much| very much)? for (?:callin
 
 /** "Your call will come" and "your message will reach them" aren't visits. */
 const HINDI_CALLBACK = wholeWords(
-  `(?:कॉल|फ़ोन|फोन|जवाब)\\s+(?:आएगा|आएगी|आ जाएगी|आ जाएगा)|(?:बात|संदेश|मैसेज|जानकारी|अनुरोध)(?:\\s+${HINDI_WORD}){0,3}\\s+(?:पहुँच|पहुंच) जाए(?:गा|गी)`,
+  `(?:कॉल|फ़ोन|फोन|जवाब)\\s+(?:(?:${DIN})\\s+)?(?:आएगा|आएगी|आ जाएगी|आ जाएगा)|(?:बात|संदेश|मैसेज|जानकारी|अनुरोध)(?:\\s+${HINDI_WORD}){0,3}\\s+(?:पहुँच|पहुंच) जाए(?:गा|गी)`,
 );
 
 /** Words of commitment anywhere, even in a question or after a "not". For words we'd repeat, not say ourselves. */

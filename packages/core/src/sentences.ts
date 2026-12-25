@@ -1,4 +1,6 @@
-const ABBREVIATIONS = /(?:^|[\s(])(?:mr|mrs|ms|dr|sr|sra|srta|st|rs|no|approx|a\.m|p\.m|रु|डॉ)\.$/iu;
+const ABBREVIATIONS = /(?:^|[\s(])(?:mr|mrs|ms|dr|sr|sra|srta|st|rs|approx|a\.m|p\.m|रु|डॉ)\.$/iu;
+/** "No. 12" is a number, and any other "No." is an answer. */
+const MAYBE_NUMBER = /(?:^|[\s(])no\.$/iu;
 const BOUNDARY = /[.!?।]+["'”’)]*(?=\s)|\n+/gu;
 
 /**
@@ -16,6 +18,9 @@ export class SentenceBuffer {
       const end = match.index + match[0].length;
       const sentence = this.pending.slice(start, end);
       if (ABBREVIATIONS.test(sentence)) continue;
+      const next = this.pending.slice(end).trimStart();
+      if (MAYBE_NUMBER.test(sentence) && next === "") break;
+      if (MAYBE_NUMBER.test(sentence) && /^\p{Nd}/u.test(next) && sentence.trim().length > "No.".length) continue;
       if (sentence.trim()) ready.push(sentence.trim());
       start = end;
     }
