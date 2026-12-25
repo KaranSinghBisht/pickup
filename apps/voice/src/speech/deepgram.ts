@@ -1,5 +1,6 @@
 import type { LanguageCode } from "@pickup/core";
 import { WebSocket } from "ws";
+import { parseJson } from "../text.js";
 import { SAMPLE_RATE, SpeechRefused, type Listener, type ListenHandlers, type Speech } from "./speech.js";
 import { Turn } from "./turn.js";
 
@@ -36,14 +37,6 @@ function listenUrl(base: string, languages: readonly LanguageCode[]): URL {
   return url;
 }
 
-function parse(frame: string): unknown {
-  try {
-    return JSON.parse(frame);
-  } catch {
-    return null;
-  }
-}
-
 /** One stretch of listening, from the microphone going on to it going off. */
 class DeepgramListener implements Listener {
   private readonly turn = new Turn();
@@ -58,7 +51,7 @@ class DeepgramListener implements Listener {
       for (const sound of this.waiting) socket.send(sound);
       this.waiting = [];
     });
-    socket.on("message", (data) => this.pass(this.turn.take(parse(data.toString()))));
+    socket.on("message", (data) => this.pass(this.turn.take(parseJson(data.toString()))));
     socket.on("error", (error) => { this.problem = error.message; });
     socket.on("close", (code) => {
       clearInterval(this.keepAlive);

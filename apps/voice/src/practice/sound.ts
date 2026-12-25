@@ -8,6 +8,7 @@ import { cutOff } from "../limits/sockets.js";
 import { SlidingWindow } from "../limits/window.js";
 import { costOfListening, costOfSpeaking } from "../speech/cost.js";
 import { SAMPLE_RATE, SpeechRefused, type Listener, type Speech } from "../speech/speech.js";
+import { parseJson } from "../text.js";
 
 /** What the page asks for, beside the messages a phone call would send. */
 const Control = z.discriminatedUnion("type", [
@@ -112,7 +113,7 @@ export class PracticeSound {
   }
 
   private control(frame: string): void {
-    const message = Control.safeParse(parse(frame)).data;
+    const message = Control.safeParse(parseJson(frame)).data;
     if (message?.type === "voice") this.wantsVoice = message.on;
     if (message?.type === "interrupt" || (message?.type === "voice" && !message.on)) this.round += 1;
     if (message?.type !== "listen") return;
@@ -180,13 +181,5 @@ export class PracticeSound {
 
   private send(frame: string | Buffer): void {
     if (this.socket.readyState === this.socket.OPEN) this.socket.send(frame);
-  }
-}
-
-function parse(frame: string): unknown {
-  try {
-    return JSON.parse(frame);
-  } catch {
-    return null;
   }
 }

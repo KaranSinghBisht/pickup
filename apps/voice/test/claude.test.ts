@@ -116,9 +116,9 @@ describe("writing up a call", () => {
 
 describe("reading the customer's answer", () => {
   it("returns the model's reading", async () => {
-    const { brain, sent } = claude([written({ outcome: "cannot_make_it", isQuestion: false })]);
+    const { brain, sent } = claude([written({ outcome: "cannot_make_it" })]);
     const plan = { channel: "phone" as const, decision: "accept" as const, when: null, spokenPlan: "Asha will come on Tuesday.", job: "door" };
-    expect(await brain.readCallbackReply(plan, "Tuesday is bad")).toEqual({ outcome: "cannot_make_it", isQuestion: false });
+    expect(await brain.readCallbackReply(plan, "Tuesday is bad")).toEqual({ outcome: "cannot_make_it" });
     expect(sent[0]).toMatchObject({ model: "claude-haiku-5-5", thinking: { type: "disabled" } });
   });
 });

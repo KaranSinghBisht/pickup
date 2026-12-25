@@ -33,14 +33,14 @@ function isStillAsking(customerWords: string, saysYes: boolean): boolean {
 /** Reads the customer's answer by plain yes, no and change words. */
 export function readAnswer(decision: DecisionKind, customerWords: string): CallbackReading {
   const words = normalise(customerWords);
-  if (decision === "decline") return { outcome: "acknowledged", isQuestion: asideIn(customerWords) !== null };
+  if (decision === "decline") return { outcome: "acknowledged" };
   const settled = words.replace(GREETING, " ").replace(NO_PROBLEM, " yes ");
   const calm = settled.replace(UNSURE, " ");
   const saysYes = YES.test(calm);
   // "Yes, but could we do later?" is not agreement: recording it as one would mislead the owner.
   const saysNo = NO.test(calm) || CHANGE.test(calm);
-  if (isStillAsking(customerWords, saysYes)) return { outcome: "unclear", isQuestion: true };
-  if (saysNo) return { outcome: "cannot_make_it", isQuestion: false };
-  if (saysYes && calm === settled) return { outcome: "agreed", isQuestion: false };
-  return { outcome: "unclear", isQuestion: isQuestion(customerWords) };
+  if (isStillAsking(customerWords, saysYes)) return { outcome: "unclear" };
+  if (saysNo) return { outcome: "cannot_make_it" };
+  if (saysYes && calm === settled) return { outcome: "agreed" };
+  return { outcome: "unclear" };
 }

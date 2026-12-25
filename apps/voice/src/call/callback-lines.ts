@@ -66,7 +66,8 @@ export const CALLBACK_LINES: Record<LanguageCode, CallbackLines> = {
   },
 };
 
-const WEEK_MS = 6 * 24 * 60 * 60 * 1000;
+/** From here on, "Thursday" could mean the next one, so the date is said too. */
+const SIX_DAYS_MS = 6 * 24 * 60 * 60 * 1000;
 
 function clock(at: Date, lang: LanguageCode, timeZone: string): string {
   if (lang !== "hi") {
@@ -84,7 +85,7 @@ function clock(at: Date, lang: LanguageCode, timeZone: string): string {
 /** A time said the way people say it, in the business's own time zone. */
 export function spokenTime(iso: string, lang: LanguageCode, timezone: string, now: Date): string {
   const at = new Date(iso);
-  const isFar = at.getTime() - now.getTime() > WEEK_MS;
+  const isFar = at.getTime() - now.getTime() > SIX_DAYS_MS;
   const day: Intl.DateTimeFormatOptions = isFar ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "long" };
   const date = new Intl.DateTimeFormat(LANGUAGES[lang].locale, { ...day, timeZone: timezone }).format(at);
   return `${date} ${clock(at, lang, timezone)}`;

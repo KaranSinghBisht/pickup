@@ -1,4 +1,5 @@
 import { detectByText } from "../../call/language.js";
+import { capitalise } from "../../text.js";
 
 const MAX_WORDS = 3;
 const set = (words: string) => new Set(words.normalize("NFC").split(" "));
@@ -24,8 +25,6 @@ interface ReadName {
   /** The word that ended it, or null when a pause or the end did. */
   next: string | null;
 }
-
-const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 const isOwner = (word: string) => /'s$/iu.test(word); // "Dana's neighbour" isn't Dana.
 

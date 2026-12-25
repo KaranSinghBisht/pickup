@@ -135,7 +135,7 @@ describe("the third of the model budget kept for phone callers", () => {
   });
 
   it("keeps phone calls on the model after drafts and practice calls have run out", async () => {
-    const { brain, sent, spent } = claude([dropped(), dropped(), dropped(), spoken("Hello."), written(notes), written({ outcome: "agreed", isQuestion: false })], {
+    const { brain, sent, spent } = claude([dropped(), dropped(), dropped(), spoken("Hello."), written(notes), written({ outcome: "agreed" })], {
       CAP_MODEL_USD_PER_DAY: "0.18",
     });
     // Three lost write-ups of about $0.05 each are more than two thirds of $0.18.

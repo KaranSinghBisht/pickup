@@ -1,4 +1,5 @@
-import { normalise, type Service } from "@pickup/core";
+import { latinDigits, normalise, type Service } from "@pickup/core";
+import { capitalise } from "../../text.js";
 
 const LINK = "(an?|per|each|for|por|la|el|cada|प्रति|हर)";
 const THING = `(?:\\s+${LINK}\\s+([\\p{L}\\p{M}]+(?: [\\p{L}\\p{M}]+){0,3}))?`;
@@ -26,10 +27,6 @@ const ENDS_THING = set("and but no with in on y pero sin en con और");
 
 const isIn = (words: Set<string>, word: string) => words.has(normalise(word));
 
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 /** The words just before a price, in the same clause, that name what it's for. */
 function namedBefore(text: string, priceAt: number): string {
   const words = (text.slice(0, priceAt).split(CLAUSE_START).at(-1) ?? "").split(/\s+/).filter(Boolean);
@@ -55,9 +52,6 @@ export interface StatedPrices {
   /** True when a price came with no word for what it buys. */
   hasUnnamed: boolean;
 }
-
-const latinDigits = (text: string) =>
-  text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - "०".charCodeAt(0)));
 
 /** Every price the owner wrote, named with their own words and never with a guess. */
 export function statedPrices(description: string, unnamed: string): StatedPrices {

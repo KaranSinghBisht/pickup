@@ -166,17 +166,17 @@ describe("readAnswer", () => {
     ["Yes, I'm sure", "agreed"],
   ])("%s -> %s", (words, outcome) => expect(readAnswer("accept", words).outcome).toBe(outcome));
 
-  it("notices a question", () => {
-    expect(readAnswer("accept", "How much will it cost?")).toEqual({ outcome: "unclear", isQuestion: true });
+  it("doesn't take a question as an answer", () => {
+    expect(readAnswer("accept", "How much will it cost?")).toEqual({ outcome: "unclear" });
   });
 
   it.each(["ठीक-ठीक कितने बजे?", "ठीक कितने बजे आएंगे", "जी, कितना खर्चा होगा?", "Sure, what time is that", "Okay, how much will it cost?", "Bien, ¿y cuánto cuesta?"])(
     "doesn't take a question that starts like a yes as one: %s",
-    (words) => expect(readAnswer("accept", words)).toEqual({ outcome: "unclear", isQuestion: true }),
+    (words) => expect(readAnswer("accept", words)).toEqual({ outcome: "unclear" }),
   );
 
   it.each(["Yes, that works. Okay?", "Yes, confirmed", "जी हाँ, चलेगा", "Sí, perfecto"])("still takes a yes: %s", (words) => {
-    expect(readAnswer("accept", words)).toEqual({ outcome: "agreed", isQuestion: false });
+    expect(readAnswer("accept", words)).toEqual({ outcome: "agreed" });
   });
 });
 

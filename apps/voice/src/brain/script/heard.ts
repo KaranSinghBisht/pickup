@@ -1,3 +1,4 @@
+import { latinDigits } from "@pickup/core";
 import { withoutCourtesies, withoutGreeting } from "./courtesies.js";
 import { takeName } from "./names.js";
 import { takeNumber } from "./numbers.js";
@@ -12,11 +13,7 @@ export interface Heard {
 
 /** Keeps the caller's capitals but evens out accents, quotes and digits. */
 function plain(text: string): string {
-  return text
-    .normalize("NFC")
-    .replace(/[’‘]/gu, "'")
-    .replace(/[०-९]/gu, (digit) => String(digit.charCodeAt(0) - "०".charCodeAt(0)))
-    .trim();
+  return latinDigits(text.normalize("NFC").replace(/[’‘]/gu, "'")).trim();
 }
 
 /** Takes one thing a caller said apart, so a name never ends up as an address. */

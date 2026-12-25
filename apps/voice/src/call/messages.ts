@@ -1,5 +1,6 @@
 import type { LanguageCode, RuleFiring } from "@pickup/core";
 import { z } from "zod";
+import { parseJson } from "../text.js";
 
 /** Longer than anyone speaks before a pause. */
 const MAX_CHARACTERS = 2_000;
@@ -39,10 +40,5 @@ export interface Wire {
 
 /** Reads one socket frame, or null when it isn't a message we know. */
 export function parseInbound(frame: string): InboundMessage | null {
-  try {
-    const parsed = InboundMessage.safeParse(JSON.parse(frame));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+  return InboundMessage.safeParse(parseJson(frame)).data ?? null;
 }
