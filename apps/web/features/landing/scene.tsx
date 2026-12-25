@@ -9,7 +9,7 @@ import { Kitchen } from "./kitchen";
 /** The promise, the one box to fill in, and Dana's phone ringing on the floor. */
 export function Opening() {
   return (
-    <section aria-label="Start" className="relative flex flex-col bg-desk [--kitchen:min(150vw,46rem)] lg:min-h-svh">
+    <section aria-label="Start" className="relative flex flex-col bg-desk [--kitchen:min(150vw,46rem)] sm:[--kitchen:max(62vw,31rem)] lg:min-h-svh">
       <Kitchen />
       <span data-phone-cue="floor" data-in="floor" className="lg:hidden" />
       <div className="relative grid flex-1 px-5 pt-20 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,21vw)] lg:gap-10 lg:pr-6 lg:pl-10 lg:pt-22 lg:pb-10">

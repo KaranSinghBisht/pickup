@@ -36,7 +36,7 @@ export function TopBar() {
       <header className={`inset-x-0 top-0 z-30 text-carbon transition-colors duration-200 ${top.isPast ? "fixed bg-white shadow-[0_1px_0_var(--color-rule)]" : "absolute"}`}>
         <nav aria-label="Main" className="flex h-16 items-center gap-6 px-5 lg:px-10">
           <Wordmark className="pt-1" />
-          <ul className="flex gap-1 max-md:hidden">
+          <ul className="flex gap-1 max-lg:hidden">
             {PARTS.map(({ href, label }) => (
               <li key={href}><a href={href} className="level inline-flex min-h-11 items-center rounded-md px-3 font-medium text-ink hover:text-carbon">{label}</a></li>
             ))}
