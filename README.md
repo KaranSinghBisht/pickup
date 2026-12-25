@@ -4,8 +4,8 @@
 get a line that answers in the caller's language, sends you one short message in yours, and calls the customer back with
 your decision.
 
-It speaks English, Hindi and Spanish. Claude does the talking; ordinary code checks every reply before it's spoken, so
-it can't quote a price you never set or promise a visit you haven't agreed to.
+It speaks English, Hindi and Spanish. Claude does the talking, and our own code checks every reply before it's spoken,
+to stop it quoting a price you never set or promising a visit you haven't agreed to.
 
 ```mermaid
 flowchart LR
@@ -20,8 +20,12 @@ flowchart LR
   owner -->|Pickup calls the customer back| voice
 ```
 
-**Status:** early. The whole path works in the browser with real Claude. It isn't hosted yet, and real phone calls are
-connected but not tested. With no keys at all, it runs on a scripted stand-in for Claude and simulated calls. What we
+**Try it:** <https://heypickup.vercel.app>, no sign-up. **Watch it:** [the 2-minute film](https://youtu.be/guW7bvK-A5o).
+
+![The owner's messages: a customer has agreed to a visit](docs/screenshots/5-customer-agreed.png)
+
+**Status:** early. The whole path works in the browser with real Claude. Real phone calls are built but not tested yet, and
+they're off on the public site. With no keys at all, it runs on a scripted stand-in for Claude and simulated calls. What we
 measured is in [docs/FINDINGS.md](docs/FINDINGS.md), and what's protected or missing is in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Run it
