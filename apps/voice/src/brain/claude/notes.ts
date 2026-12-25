@@ -52,6 +52,19 @@ function translationsFrom(raw: RawNotes, call: CallRecord, owner: LanguageCode):
   );
 }
 
+/** Room for the notes themselves. */
+const NOTES_TOKENS = 4_000;
+const MOST_TOKENS = 16_000;
+
+/**
+ * The money for every word allowed here is held until the notes are done, so a short call mustn't ask
+ * for a long one's room. A translation takes no more tokens than the transcript has characters.
+ */
+function roomFor(call: CallRecord, owner: LanguageCode, input: string): number {
+  const needsTranslation = call.transcript.some((turn) => turn.lang !== owner);
+  return Math.min(MOST_TOKENS, NOTES_TOKENS + (needsTranslation ? input.length : 0));
+}
+
 export async function notesWithClaude(
   client: Anthropic,
   profile: BusinessProfile,
@@ -61,8 +74,8 @@ export async function notesWithClaude(
   const owner = profile.ownerLanguage;
   const caller = call.callerLanguage ?? profile.languages[0] ?? owner;
   const request = { model: WRITING_MODEL, schema: NotesSchema, system: systemPrompt(owner, caller), input: transcriptFor(call, owner) };
-  // Translating a long call takes many words, so this has far more room than a draft.
-  const raw = await writeStructured(client, { ...request, maxTokens: 16_000, timeoutMs: 60_000, retries: 1 }, reserve);
+  const maxTokens = roomFor(call, owner, request.input);
+  const raw = await writeStructured(client, { ...request, maxTokens, timeoutMs: 60_000, retries: 1 }, reserve);
   const { callerName, job, area, callbackTime, headline, text, jobForCaller } = raw;
   return {
     // Danger spotted by the rules during the call outranks the model's reading of it.

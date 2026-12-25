@@ -77,6 +77,19 @@ describe("the daily model budget", () => {
     expect(sent.reduce((total, request) => total + worstCost(request as Sent), 0)).toBeLessThanOrEqual(0.2);
   });
 
+  it("holds a short call's money for its notes, and a long one's only when it needs translating", async () => {
+    const { brain, sent } = claude([written(notes), written(notes), written(notes)]);
+    const long = Array.from({ length: 60 }, () => turn("caller", "The tap in my kitchen has been dripping since Monday morning."));
+    await brain.summarise(profile(), { ...heard(), transcript: long });
+    await brain.summarise(profile({ ownerLanguage: "hi" }), { ...heard(), transcript: long.slice(0, 4) });
+    await brain.summarise(profile({ ownerLanguage: "hi" }), { ...heard(), transcript: [...long, ...long, ...long] });
+    const [plain, short, translated] = (sent as Sent[]).map((request) => request.max_tokens);
+    expect(plain).toBe(4_000);
+    expect(short).toBeGreaterThan(4_000 + 4 * 61);
+    expect(short).toBeLessThan(5_000);
+    expect(translated).toBe(16_000);
+  });
+
   it("pays for every try, not only the last", async () => {
     const { brain, sent, spent } = claude([dropped(), written(notes)]);
     await brain.summarise(profile(), heard());
@@ -123,12 +136,12 @@ describe("the third of the model budget kept for phone callers", () => {
 
   it("keeps phone calls on the model after drafts and practice calls have run out", async () => {
     const { brain, sent, spent } = claude([dropped(), dropped(), dropped(), spoken("Hello."), written(notes), written({ outcome: "agreed", isQuestion: false })], {
-      CAP_MODEL_USD_PER_DAY: "0.6",
+      CAP_MODEL_USD_PER_DAY: "0.18",
     });
-    // Three lost write-ups of about $0.16 each are more than two thirds of $0.60.
+    // Three lost write-ups of about $0.05 each are more than two thirds of $0.18.
     await expect(brain.summarise(profile(), heard())).rejects.toThrow();
     await expect(brain.summarise(profile(), heard("phone"))).rejects.toThrow();
-    expect(await spent()).toBeGreaterThan(0.4);
+    expect(await spent()).toBeGreaterThan(0.12);
     const before = sent.length;
     const plan = { decision: "accept" as const, when: null, spokenPlan: "Asha will call.", job: "door" };
     await expect(brain.draftProfile("I'm a carpenter in Pune")).rejects.toThrow("budget");
@@ -248,10 +261,18 @@ describe("practice calls at the same time", () => {
     expect(sockets.map((socket) => socket.readyState === socket.OPEN)).toEqual([true, true, false]);
   });
 
-  it("are limited to ten overall", async () => {
+  it("are limited to 24 overall", async () => {
     const line = await start();
-    for (let number = 0; number < 10; number += 1) await join(line, (await practise(line, owner(number), address(number))).body);
+    for (let number = 0; number < 24; number += 1) await join(line, (await practise(line, owner(number), address(number))).body);
     expect((await practise(line, owner(99), address(99))).body.error.code).toBe("practice_busy");
+  });
+
+  it("run out for one address in a day, with room for an office full of people first", async () => {
+    const line = await start();
+    for (let number = 0; number < 60; number += 1) expect((await practise(line, owner(number), address(1))).status).toBe(200);
+    expect(await practise(line, owner(60), address(1))).toMatchObject({ status: 429, body: { error: { message: expect.stringContaining("tomorrow") } } });
+    expect((await line.api("POST", "/api/draft", { description: "I'm a carpenter in Pune" }, owner(61), address(1))).status).toBe(429);
+    expect((await practise(line, owner(60), address(2))).status).toBe(200);
   });
 
   it("are limited to four for one address, however many visitors it claims to be", async () => {

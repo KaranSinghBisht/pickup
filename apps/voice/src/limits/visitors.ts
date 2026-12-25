@@ -30,7 +30,11 @@ export class VisitorLimits {
   private readonly practice = new SlidingWindow(30, HOUR);
   private readonly drafts = new SlidingWindow(20, HOUR);
   private readonly phone = new SlidingWindow(5, HOUR);
-  private readonly perIp = new SlidingWindow(60, HOUR);
+  /**
+   * Drafts and practice calls, which spend the day's money: under a cent each, so this is less than half a
+   * dollar. That's room for a whole office trying Pickup, and too little for one address to use up the day.
+   */
+  private readonly perIpDaily = new SlidingWindow(60, DAY);
   private readonly phonePerIp = new SlidingWindow(8, HOUR);
   private readonly saves = new SlidingWindow(40, HOUR);
   private readonly newPerIp = new SlidingWindow(15, HOUR);
@@ -71,7 +75,8 @@ export class VisitorLimits {
   }
 
   private takeIp(visitor: Visitor) {
-    return visitor.ip === null || this.perIp.take(networkOf(visitor.ip, 4));
+    if (visitor.ip === null || this.perIpDaily.take(networkOf(visitor.ip, 4))) return true;
+    throw new AppError("too_many", 429, "That's a lot of calls and setups in one day. Please try again tomorrow.");
   }
 
   private require(allowed: boolean, what = "calls") {

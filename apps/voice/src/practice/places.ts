@@ -4,7 +4,8 @@ import { networkOf, type Visitor } from "../limits/visitors.js";
 const PER_VISITOR = 2;
 /** Clearing cookies makes a new visitor, so an address is limited too. */
 const PER_ADDRESS = 4;
-const OVERALL = 10;
+/** Six addresses would have to work together to keep everybody else out. */
+const OVERALL = 24;
 
 /** The practice calls open right now, and who has them. */
 export class PracticePlaces {
