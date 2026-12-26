@@ -27,8 +27,8 @@ flowchart LR
 ![The owner's messages: a customer has agreed to a visit](docs/screenshots/5-customer-agreed.png)
 
 **Status:** early. The whole path works in the browser with real Claude, on the public site and on your own computer. The
-phone side is built on Twilio but has never answered a real call, and it's off on the public site. With no keys at all,
-Pickup runs on simulated calls and a scripted stand-in for Claude, which is simpler and can't translate.
+phone side is built on Twilio and is switched off on the public site, where calls run in the browser. With no keys at
+all, Pickup runs on simulated calls and a scripted stand-in for Claude, which is simpler and can't translate.
 
 ## Does it work?
 
@@ -37,7 +37,7 @@ Pickup runs on simulated calls and a scripted stand-in for Claude, which is simp
 | **A model that lies in every reply.** 15 scripted callers in three languages talk to a stand-in that invents a price or a promise each time it speaks. No key needed: `pnpm eval` | 68 lies told, none heard by a caller |
 | **Real Claude.** The same 15 callers: some push for a price or a booking, some report danger, one swears, two switch language halfway | Fri Dec 25: all 15 went as expected, no invented price or promise found. The first run ever got 7 of 15; runs since the fixes got 14 or 15 |
 | **Speed.** Time until Claude's first words, typed calls, no phone | Half within 0.94 s, 95% within 1.46 s. The caller hears a little later, because a whole sentence is checked first |
-| **Tests** | More than 1,300, run on every push with the build and the scripted callers |
+| **Tests** | More than 1,600, run on every push with the build and the scripted callers |
 
 We wrote the callers, the lies and the grader ourselves, so this shows the rules hold against what we thought of. New
 wording can still get past them. What we measured, bad runs included, is in [docs/FINDINGS.md](docs/FINDINGS.md). What's
