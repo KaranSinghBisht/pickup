@@ -1,7 +1,6 @@
 # Findings
 
-What we checked, how, and when (IST). "Docs" means read in Twilio's or Deepgram's documentation, not yet heard on a
-real call.
+What we checked, how, and when (IST). "Docs" means read in Twilio's or Deepgram's documentation.
 
 ## Tue Dec 22, 2026: from the docs
 
@@ -43,7 +42,7 @@ of concurrent requests"), and the script answered instead. That could happen wit
 limit rises with the account's usage tier. The scripted callers run five calls at a time, and refusals are counted.
 
 Also checked through the public address: requests without Twilio's signature are refused, signed ones get the right
-answer. Twilio won't let a number call itself (error 21216), so the first real call has to ring a person.
+answer. Twilio won't let a number call itself (error 21216), so a test call has to ring a person.
 
 ## Wed Dec 23, 2026: Deepgram for practice calls (from its docs, not heard yet)
 
@@ -74,7 +73,7 @@ written up 8 times with each wording:
 A wider set of 12 calls in English, Spanish and Hindi, from burst pipes to "no rush", were right 36 times out of 36. We wrote
 all of these ourselves.
 
-## Still to measure on real calls
+## To measure on phone calls
 
 - How Hindi and Spanish sound, and how well mixed Hindi and English is transcribed.
 - Switching language mid-call.
